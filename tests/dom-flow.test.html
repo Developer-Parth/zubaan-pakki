@@ -47,6 +47,8 @@ try {
 
   // 4. last answer triggers the full read-back (review stage)
   handle("kal tak");
+  ok("bare kal rejected, still asks delivery date", /delivery/i.test(document.getElementById("question-text").textContent) && !/पूरी डील सुनिए/.test(document.getElementById("question-text").textContent));
+  handle("aane wala kal");
   const q = document.getElementById("question-text").textContent;
   ok("review read-back shown", /पूरी डील/.test(q));
   ok("review shows original transcript", /मूल बोली.*Sharma Textiles ko 10,000 metre suiting/.test(q));
@@ -57,12 +59,17 @@ try {
   ok("read-back includes fold with unit", /90 cm/.test(q));
   ok("read-back preserves fabric", /suiting/.test(q));
   const expTomorrow = new Date(Date.now() + 86400000).toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" });
-  ok("review resolves kal to explicit date", q.includes("kal tak (" + expTomorrow + ")"));
+  const frozenReview = q;
+  ok("review resolves kal to explicit date", q.includes("aane wala kal (" + expTomorrow + ")"));
   ok("still not saved before final haan", loadDeals().length === 0);
 
   // 5. broker confirms, then buyer, then seller; only after all three is it saved
   ok("yes/no buttons shown at review", !document.querySelector(".confirm-actions").hidden);
+  // clock rollover: shift Date +2 days after capture; resolved date must stay frozen
+  const RealDate = Date;
+  window.Date = class extends RealDate { constructor(...a) { if (a.length) super(...a); else super(RealDate.now() + 2*86400000); } static now() { return RealDate.now() + 2*86400000; } };
   handle("हाँ");  // broker
+  ok("frozen date survives clock rollover on re-render", document.getElementById("question-text").textContent.includes("aane wala kal (" + expTomorrow + ")"));
   ok("not saved until buyer confirms", loadDeals().length === 0);
   ok("buyer prompt shown", /BUYER/.test(document.getElementById("question-text").textContent));
   handle("हाँ");  // buyer
@@ -70,8 +77,13 @@ try {
   ok("seller prompt shown", /SELLER/.test(document.getElementById("question-text").textContent));
   handle("हाँ");  // seller
   ok("saved after broker+buyer+seller confirm", loadDeals().length === 1);
+  window.Date = RealDate;
+  ok("saved note delivery date equals frozen capture date", loadDeals()[0].deliveryResolved === expTomorrow);
+  render();
+  const dt = document.getElementById("deals").textContent;
+  ok("saved note details inspectable (transcript, terms, date)", /मूल बोली/.test(dt) && /GST extra/.test(dt) && /suiting/.test(dt) && dt.includes(expTomorrow) && /90 cm/.test(dt));
   const d = loadDeals()[0];
-  ok("terms complete", d.terms.gst === "GST extra" && d.terms.freight === "Freight buyer ka" && d.terms.cashDiscount === "2% kasar" && d.terms.foldLength === "90 cm" && d.terms.shade === "navy blue" && d.terms.paymentDays === "30 din" && d.terms.delivery === "kal tak");
+  ok("terms complete", d.terms.gst === "GST extra" && d.terms.freight === "Freight buyer ka" && d.terms.cashDiscount === "2% kasar" && d.terms.foldLength === "90 cm" && d.terms.shade === "navy blue" && d.terms.paymentDays === "30 din" && d.terms.delivery === "aane wala kal");
   ok("fabric preserved in saved note", d.terms.fabric === "suiting");
   ok("original transcript saved", /Sharma Textiles ko 10,000 metre suiting/.test(d.transcript || ""));
   ok("delivery resolved to explicit date in note", typeof d.deliveryResolved === "string" && d.deliveryResolved.length > 4);
@@ -99,7 +111,7 @@ try {
   ok("reload render shows saved deal", /Sharma Textiles/.test(document.getElementById("deals").innerText));
 
   // 7b. amendment at buyer stage resets ALL approvals - nothing saved until all three confirm again
-  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40 cm, shade grey, payment 20 din, delivery kal");
+  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40 cm, shade grey, payment 20 din, delivery 30 tarikh");
   handle("हाँ");  // broker confirms
   ok("identity limitation shown at buyer stage", /पहचान/.test(document.getElementById("question-text").textContent));
   handle("rate change karna hai");  // buyer asks to change the rate
@@ -116,7 +128,7 @@ try {
   ok("amended rate saved", loadDeals()[1].terms.rate === "₹110");
 
   // 7c. seller change also routes to amendment and resets approvals
-  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40 cm, shade grey, payment 20 din, delivery kal");
+  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40 cm, shade grey, payment 20 din, delivery 30 tarikh");
   handle("हाँ");  // broker
   handle("हाँ");  // buyer
   handle("delivery badalni hai");  // seller asks for a change
@@ -127,7 +139,7 @@ try {
   ok("cancel after amendment discards", loadDeals().length === 2);
 
   // 8. a full deal in one utterance goes straight to review, no questions
-  handle("Verma Sarees ko 200 piece dress material 300 rupaye, gst inclusive, freight included, 2 percent kasar, fold 60 cm, shade red, payment 15 din, delivery kal");
+  handle("Verma Sarees ko 200 piece dress material 300 rupaye, gst inclusive, freight included, 2 percent kasar, fold 60 cm, shade red, payment 15 din, delivery 30 tarikh");
   const q2 = document.getElementById("question-text").textContent;
   ok("complete deal jumps to review", /पूरी डील/.test(q2));
   handle("nahi");
