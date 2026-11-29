@@ -149,6 +149,8 @@ try {
   if (rec) {
     rec.onerror({ error: "not-allowed" });
     ok("mic denied shows Hindi guidance", /अनुमति/.test(document.getElementById("status").textContent));
+    rec.onend();   // Chrome fires onend right after onerror: message must survive
+    ok("mic error message survives onend", /अनुमति/.test(document.getElementById("status").textContent));
   } else {
     ok("no SpeechRecognition: unsupported message shown", /voice input नहीं है/.test(document.getElementById("status").textContent));
   }
