@@ -359,7 +359,7 @@ async function showShared(id, brokerToken, tokens) {
       links.append(p, row, copy, wa);
     }
   }
-  const load = async () => { try { paint((await ZP.api("GET", "/api/deals/" + id, brokerToken)).deal); err.textContent = ""; } catch (e) { err.textContent = e.message; } };
+  const load = async () => { try { paint((await ZP.api("GET", "/api/deals/" + id, brokerToken)).deal); } catch (e) { err.textContent = e.message; } };
   await load();
   if (sharedPoll) clearInterval(sharedPoll);
   sharedPoll = setInterval(load, 4000);
