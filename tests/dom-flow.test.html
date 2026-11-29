@@ -30,7 +30,9 @@ try {
   ok("next asks kasar", /kasar|cash discount/i.test(document.getElementById("question-text").textContent));
   handle("2 percent");                       // kasar
   ok("next asks fold", /fold/i.test(document.getElementById("question-text").textContent));
-  handle("60");                              // fold length
+  handle("60");                              // fold without unit -> re-ask
+  ok("bare fold number re-asked", /fold/i.test(document.getElementById("question-text").textContent));
+  handle("90 cm");                           // fold with unit
   ok("next asks shade", /shade|colour/i.test(document.getElementById("question-text").textContent));
   handle("navy blue");                       // shade
   ok("next asks payment days", /payment/i.test(document.getElementById("question-text").textContent));
@@ -47,11 +49,15 @@ try {
   handle("kal tak");
   const q = document.getElementById("question-text").textContent;
   ok("review read-back shown", /पूरी डील/.test(q));
+  ok("review shows original transcript", /मूल बोली.*Sharma Textiles ko 10,000 metre suiting/.test(q));
   ok("read-back includes GST extra", /GST extra/.test(q));
   ok("read-back includes rate", /108/.test(q));
   ok("read-back includes 30 din", /30 din/.test(q));
   ok("read-back includes kasar", /2% kasar/.test(q));
-  ok("read-back includes fold", /fold 60|60/.test(q));
+  ok("read-back includes fold with unit", /90 cm/.test(q));
+  ok("read-back preserves fabric", /suiting/.test(q));
+  const expTomorrow = new Date(Date.now() + 86400000).toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" });
+  ok("review resolves kal to explicit date", q.includes("kal tak (" + expTomorrow + ")"));
   ok("still not saved before final haan", loadDeals().length === 0);
 
   // 5. broker confirms, then buyer, then seller; only after all three is it saved
@@ -65,7 +71,10 @@ try {
   handle("हाँ");  // seller
   ok("saved after broker+buyer+seller confirm", loadDeals().length === 1);
   const d = loadDeals()[0];
-  ok("terms complete", d.terms.gst === "GST extra" && d.terms.freight === "Freight buyer ka" && d.terms.cashDiscount === "2% kasar" && d.terms.foldLength === "60" && d.terms.shade === "navy blue" && d.terms.paymentDays === "30 din" && d.terms.delivery === "kal tak");
+  ok("terms complete", d.terms.gst === "GST extra" && d.terms.freight === "Freight buyer ka" && d.terms.cashDiscount === "2% kasar" && d.terms.foldLength === "90 cm" && d.terms.shade === "navy blue" && d.terms.paymentDays === "30 din" && d.terms.delivery === "kal tak");
+  ok("fabric preserved in saved note", d.terms.fabric === "suiting");
+  ok("original transcript saved", /Sharma Textiles ko 10,000 metre suiting/.test(d.transcript || ""));
+  ok("delivery resolved to explicit date in note", typeof d.deliveryResolved === "string" && d.deliveryResolved.length > 4);
   ok("party + quantity + rate kept", d.terms.party === "Sharma Textiles" && d.terms.quantity === "10000 metre" && d.terms.rate === "₹108/metre");
   ok("panel hidden after save", document.getElementById("confirm-panel").hidden);
   ok("reply carries no-legal-record disclaimer", /कानूनी/.test(document.getElementById("reply").textContent));
@@ -76,7 +85,7 @@ try {
   handle("inclusive");    // GST
   handle("seller ka");    // freight
   handle("koi nahi");     // kasar
-  handle("60");           // fold
+  handle("60 cm");        // fold with unit
   handle("red");          // shade
   handle("cash");         // junk for paymentDays
   handle("45 din");       // paymentDays
@@ -89,25 +98,40 @@ try {
   render();
   ok("reload render shows saved deal", /Sharma Textiles/.test(document.getElementById("deals").innerText));
 
-  // 7b. buyer change request discards without saving
-  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40, shade grey, payment 20 din, delivery kal");
+  // 7b. amendment at buyer stage resets ALL approvals - nothing saved until all three confirm again
+  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40 cm, shade grey, payment 20 din, delivery kal");
   handle("हाँ");  // broker confirms
-  handle("change maangna hai");  // buyer asks for a change
-  ok("buyer change discards unsaved", loadDeals().length === 1);
+  ok("identity limitation shown at buyer stage", /पहचान/.test(document.getElementById("question-text").textContent));
+  handle("rate change karna hai");  // buyer asks to change the rate
+  ok("amendment asks the term question", /rate/i.test(document.getElementById("question-text").textContent));
+  ok("no yes/no during amendment answer", document.querySelector(".confirm-actions").hidden);
+  handle("110");
+  ok("amended deal back to broker review", /पूरी डील/.test(document.getElementById("question-text").textContent));
+  ok("amendment shows new rate", /110/.test(document.getElementById("question-text").textContent));
+  ok("not saved right after amendment", loadDeals().length === 1);
+  handle("हाँ");  // broker again
+  handle("हाँ");  // buyer again
+  handle("हाँ");  // seller again
+  ok("saved only after all three re-confirm", loadDeals().length === 2);
+  ok("amended rate saved", loadDeals()[1].terms.rate === "₹110");
 
-  // 7c. seller change request also discards without saving
-  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40, shade grey, payment 20 din, delivery kal");
+  // 7c. seller change also routes to amendment and resets approvals
+  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40 cm, shade grey, payment 20 din, delivery kal");
   handle("हाँ");  // broker
   handle("हाँ");  // buyer
-  handle("rate change karna hai");  // seller asks for a change
-  ok("seller change discards unsaved", loadDeals().length === 1);
+  handle("delivery badalni hai");  // seller asks for a change
+  handle("15 tarikh tak");
+  ok("seller amendment back to review", /पूरी डील/.test(document.getElementById("question-text").textContent));
+  ok("not saved after seller amendment alone", loadDeals().length === 2);
+  document.getElementById("confirm-no").click();  // broker cancels instead
+  ok("cancel after amendment discards", loadDeals().length === 2);
 
   // 8. a full deal in one utterance goes straight to review, no questions
-  handle("Verma Sarees ko 200 piece dress material 300 rupaye, gst inclusive, freight included, 2 percent kasar, fold 60, shade red, payment 15 din, delivery kal");
+  handle("Verma Sarees ko 200 piece dress material 300 rupaye, gst inclusive, freight included, 2 percent kasar, fold 60 cm, shade red, payment 15 din, delivery kal");
   const q2 = document.getElementById("question-text").textContent;
   ok("complete deal jumps to review", /पूरी डील/.test(q2));
   handle("nahi");
-  ok("nahi at review discards", loadDeals().length === 1);
+  ok("nahi at review discards", loadDeals().length === 2);
 
   // 9. mic permission denied -> friendly Hindi status
   if (rec) {
