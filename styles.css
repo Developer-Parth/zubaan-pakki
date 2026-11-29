@@ -26,3 +26,13 @@ section { background: #fff; border-radius: 14px; padding: 1rem; box-shadow: 0 1p
 .disclaimer { font-size: 0.85rem; color: #78716c; border-top: 1px dashed #d6d3d1; padding-top: 0.6rem; margin-top: 0.8rem; }
 h2 { font-size: 1.05rem; margin-top: 0; }
 .confirm-actions[hidden] { display: none; }
+#note, .shared-note { white-space: pre-wrap; background: #fef9c3; border: 2px solid #eab308; border-radius: 12px; padding: 0.8rem; font: inherit; font-weight: 600; }
+.error { color: #b91c1c; font-weight: 600; min-height: 1.2em; }
+.approvals { list-style: none; padding: 0; line-height: 1.8; }
+.party-controls { display: grid; gap: 0.6rem; }
+.party-controls button, .shared-box button { font-size: 1rem; padding: 0.6rem; border: none; border-radius: 10px; cursor: pointer; background: #e7e5e4; }
+.party-controls .yes, .shared-box .yes { background: #16a34a; color: #fff; }
+.party-controls .no, .shared-box .no { background: #e5e7eb; }
+.party-controls select, .party-controls input, .shared-box input { width: 100%; padding: 0.55rem; margin: 0.4rem 0; font-size: 1rem; border: 1px solid #a8a29e; border-radius: 8px; }
+.links a, .links button { display: inline-block; margin: 0.2rem 0.4rem 0.2rem 0; }
+.link-row { word-break: break-all; font-size: 0.85rem; background: #f5f5f4; padding: 0.4rem; border-radius: 8px; }
