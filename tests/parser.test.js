@@ -84,7 +84,13 @@ expect("fabric asked when absent", d.terms.fabric == null && d.missing.includes(
 // relative delivery resolves to an explicit date, deterministically
 const now = new Date();
 const tomorrow = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1).toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" });
-expect("kal resolves to tomorrow", resolveDelivery("kal tak", now) === tomorrow);
+expect("bare kal NOT guessed", resolveDelivery("kal tak", now) === null && deliveryNeedsClarification("kal tak"));
+expect("bare parso NOT guessed", resolveDelivery("parso delivery", now) === null);
+expect("aane wala kal resolves", resolveDelivery("aane wala kal", now) === tomorrow);
+expect("tomorrow resolves", resolveDelivery("tomorrow", now) === tomorrow);
+expect("delivery answer kal rejected", parseTermAnswer("delivery", "kal tak") === null);
+expect("delivery answer date accepted", parseTermAnswer("delivery", "30 tarikh tak") != null);
+expect("startDeal-style: parseDeal kal delivery flagged", deliveryNeedsClarification(parseDeal("Rahul Tex ko kal delivery").terms.delivery || "kal"));
 expect("vague delivery not guessed", resolveDelivery("jab maal ready ho", now) === null && deliveryNeedsClarification("jab maal ready ho"));
 
 console.log(failed ? `${failed} failure(s)` : "all parser cases pass");
