@@ -29,7 +29,12 @@ let currentQuestion = null;
 
 function startDeal(raw) {
   const parsed = parseDeal(raw);
-  deal = { terms: parsed.terms, queue: parsed.missing.slice(), stage: "collecting", transcript: raw };
+  if (parsed.terms.delivery && deliveryNeedsClarification(parsed.terms.delivery)) {
+    delete parsed.terms.delivery;           // unclear day word: ask for an explicit date
+    if (!parsed.missing.includes("delivery")) parsed.missing.push("delivery");
+  }
+  deal = { terms: parsed.terms, queue: parsed.missing.slice(), stage: "collecting", transcript: raw, deliveryDate: null };
+  if (parsed.terms.delivery) deal.deliveryDate = resolveDelivery(parsed.terms.delivery);   // frozen at capture
   heardEl.textContent = "“" + raw + "”";
   if (deal.queue.length === 0) {
     beginReview();
@@ -53,6 +58,7 @@ function answerTerm(raw) {
   const val = parseTermAnswer(currentQuestion, raw);
   if (val == null) return false;
   deal.terms[currentQuestion] = val;
+  if (currentQuestion === "delivery") deal.deliveryDate = resolveDelivery(val);   // frozen when accepted
   deal.queue.shift();
   heardEl.textContent = "“" + raw + "”";
   if (deal.queue.length === 0) beginReview();
@@ -63,7 +69,7 @@ function answerTerm(raw) {
 function termDisplay(k) {
   const v = deal.terms[k];
   if (k === "delivery") {
-    const resolved = resolveDelivery(v);
+    const resolved = deal && deal.deliveryDate;
     if (resolved) return `${v} (${resolved})`;
     if (deliveryNeedsClarification(v)) return `${v} (तारीख़ पक्की करें)`;
   }
@@ -105,7 +111,7 @@ function buyerConfirm() {
 }
 
 function confirmDeal() {
-  const note = { terms: { ...deal.terms }, transcript: deal.transcript, deliveryResolved: resolveDelivery(deal.terms.delivery), at: new Date().toISOString() };
+  const note = { terms: { ...deal.terms }, transcript: deal.transcript, deliveryResolved: deal.deliveryDate, at: new Date().toISOString() };
   const deals = loadDeals();
   deals.push(note);
   saveDeals(deals);
@@ -191,6 +197,7 @@ function handle(raw) {
       const val = parseTermAnswer(currentQuestion, raw);
       if (val == null) { speak("समझ नहीं आया। " + TERM_LABELS[currentQuestion], "समझ नहीं आया। " + TERM_LABELS[currentQuestion]); return; }
       deal.terms[currentQuestion] = val;
+      if (currentQuestion === "delivery") deal.deliveryDate = resolveDelivery(val);   // only a changed delivery re-resolves
       heardEl.textContent = "\"" + raw + "\"";
       beginReview();   // amendment resets ALL approvals: broker, buyer, seller confirm again
       return;
@@ -238,7 +245,20 @@ function render() {
   document.getElementById("empty").style.display = deals.length ? "none" : "block";
   for (const d of deals.slice(-10)) {
     const li = document.createElement("li");
-    li.textContent = `${d.terms.party || "Party"} - ${d.terms.quantity || "?"} @ ${d.terms.rate || "?"} (${new Date(d.at).toLocaleString("hi-IN")})`;
+    const det = document.createElement("details");
+    const sum = document.createElement("summary");
+    sum.textContent = `${d.terms.party || "Party"} - ${d.terms.quantity || "?"} @ ${d.terms.rate || "?"} (${new Date(d.at).toLocaleString("hi-IN")})`;
+    const body = document.createElement("pre");
+    body.style.whiteSpace = "pre-wrap";
+    const lines = ["मूल बोली: \"" + (d.transcript || "") + "\"", ""];
+    for (const t of REQUIRED_TERMS) {
+      let v = d.terms[t.key] || "-";
+      if (t.key === "delivery" && d.deliveryResolved) v += " (" + d.deliveryResolved + ")";
+      lines.push(TERM_LABELS[t.key] + ": " + v);
+    }
+    lines.push("", "ब्रोकर, buyer, seller (demo: एक device, simulated roles) - तीनों ने हाँ कहा।", "सिर्फ़ clarity note, कानूनी/सबूत रिकॉर्ड नहीं।");
+    body.textContent = lines.join("\n");
+    det.appendChild(sum); det.appendChild(body); li.appendChild(det);
     ul.appendChild(li);
   }
 }
