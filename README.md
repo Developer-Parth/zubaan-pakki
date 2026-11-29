@@ -27,9 +27,14 @@ request opens an amendment: the term is re-asked, then ALL approvals reset -
 broker, buyer and seller each confirm again. Only after all three agree is
 the deal note saved on the device, with the original transcript attached.
 
-Identity limitation: this demo runs on one device and simulates the three
-roles; buyer/seller button taps are not authenticated identities. A real
-deployment would confirm each party on their own device.
+Two modes. With the Node server running, the broker's confirmed note is saved
+in a SQLite database and the buyer and the seller each get their own link and
+confirm on their own device (see "Server" below). Without a server (static
+hosting, or opening `index.html` as a file), the old on-device simulation of the
+three roles still works.
+
+Identity limitation: a party link only shows that someone has the link. There
+are no user accounts and nothing here verifies who a buyer or seller is.
 
 ## What this is (and is not)
 
@@ -37,9 +42,24 @@ deployment would confirm each party on their own device.
   contract or an evidentiary record.
 - No automatic phone-call capture, no WhatsApp integration.
 - All example counterparty names are fictional.
-- Data stays on the device (localStorage). No backend.
+- Server mode stores deals in SQLite on the server. Anyone holding a party link
+  can act for that party. No accounts, no payments, no WhatsApp integration.
+- The audit history is a hash chain that only detects casual edits of stored
+  rows. It is not tamper-proof and not a legal record.
 - Voice recognition uses the browser's SpeechRecognition API and needs an
   internet connection; the rest of the app works offline (service worker).
+
+## Server
+
+`node --no-warnings server/index.js` (Node 22+, no npm packages, no keys).
+Environment: `PORT` (default 8080), `DATA_DIR` (default `./data`, holds the
+SQLite file). API: `POST /api/deals`, `GET /api/deals/:id`,
+`POST /api/deals/:id/confirm|amend|cancel`, `GET /api/deals/:id/history`, with
+the party token in the `x-party-token` header. Confirm and amend carry the deal
+version; a stale version gets 409. An amend raises the version and resets all
+approvals. The deal is "agreed" only when all three approved the same version.
+The server re-validates every term and never trusts the browser.
+Party link format: `/party.html#d=<dealId>&t=<token>` (token in the fragment).
 
 ## Run it
 
@@ -50,6 +70,12 @@ app states with scripted input (no mic needed).
 ## Tests
 
 - `node tests/parser.test.js` - parser unit cases
+- `node --no-warnings tests/api.test.js` - API tests against a real server and
+  SQLite file: validation, party isolation, no token leakage, stale versions,
+  concurrent amends and confirms, restart persistence, rate limit
+- `node --no-warnings tests/e2e.test.js` - needs Chrome; broker, buyer and
+  seller pages in separate browser contexts on one machine (not real phones)
+- `node tests/sw.test.js` - service worker behaviour
 - `tests/dom-flow.test.html` - headless DOM flow tests (open in a browser or
   `google-chrome --headless=new --dump-dom`), covers the full
   collect -> review -> broker confirm -> buyer confirm -> seller confirm ->
@@ -64,7 +90,7 @@ live-microphone behaviour itself is not machine-tested.
     docker compose up --build
 
 Then open http://localhost:8080. No `.env` file or keys are needed (see `.env.example`).
-The app is a static site served by nginx. Voice input uses the browser's SpeechRecognition,
+The container runs the Node server and keeps the SQLite file in the `zubaan-data` volume. Voice input uses the browser's SpeechRecognition,
 so it needs Chrome or Edge with internet. `demo.html#review` (and `#collecting`, `#buyer`,
 `#seller`, `#saved`) shows each state without a microphone.
 Note: the compose file has not been run in the build environment (Docker was not available there).
