@@ -20,6 +20,10 @@
     <section class="mic-panel">
       <button id="mic" aria-label="deal bolne ke liye dabayein">🎙️</button>
       <p id="status">माइक दबाइए और डील बोलिए</p>
+      <form id="typed-form" class="typed" autocomplete="off">
+        <label for="typed" class="typed-label">या टाइप करिए (माइक न चले तो भी काम करता है)</label>
+        <div class="typed-row"><input id="typed" type="text" maxlength="500" placeholder="Rahul Tex ko 60x60 cambric, das hazaar meter, 108 rupaye per metre" /><button type="submit" id="typed-send">भेजिए</button></div>
+      </form>
       <p id="heard" class="heard"></p>
       <p id="reply" class="reply"></p>
       <div id="confirm-panel" class="confirm" hidden>
