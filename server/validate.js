@@ -42,12 +42,17 @@ function validateTranscript(t) {
 
 // An amendment names one term and gives the new answer in the same words a
 // person would speak; it goes through the same parser as the original question.
-function validateAmend(body) {
+function validateAmend(body, current) {
   if (!body || !KEYS.includes(body.term)) throw new HttpError(400, "bad_term", "term must be one of: " + KEYS.join(", "));
   if (typeof body.value !== "string" || !clean(body.value)) throw new HttpError(400, "bad_value", "value is required");
   if (body.value.length > MAX_FIELD) throw new HttpError(400, "too_long", "value too long");
   const parsed = parseTermAnswer(body.term, clean(body.value));
   if (parsed == null) throw new HttpError(422, "unclear_value", "could not understand that value for " + body.term);
+  // Never change the commercial meaning silently: if the old rate had a basis (per metre, per than...),
+  // the new rate must say its basis too.
+  if (body.term === "rate" && current && /\//.test(current.rate || "") && !/\//.test(parsed)) {
+    throw new HttpError(422, "rate_basis_needed", "the old rate was " + current.rate + ", so say the basis too, e.g. 110 per metre");
+  }
   return { term: body.term, value: parsed };
 }
 
