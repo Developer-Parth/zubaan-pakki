@@ -15,11 +15,10 @@
     // do not rebuild the form while someone is typing in it
     const active = document.activeElement;
     if (!($("controls").contains(active) && active.tagName === "INPUT")) ZP.controls($("controls"), deal, token, paint, showError);
-    if (deal.status !== "pending" && timer) { clearInterval(timer); timer = null; }
   }
   async function load() {
-    try { paint((await ZP.api("GET", "/api/deals/" + encodeURIComponent(id), token)).deal); }
-    catch (e) { $("loading").hidden = true; showError(e.message); }
+    try { paint((await ZP.api("GET", "/api/deals/" + encodeURIComponent(id), token)).deal); $("stale").hidden = true; }
+    catch (e) { $("loading").hidden = true; showError(e.message); if (e.code === "network") $("stale").hidden = false; }
   }
   if (!id || !token) { $("loading").hidden = true; showError(ZP.ERR.not_found); return; }
   load();
