@@ -40,7 +40,10 @@ function conn(url) {
 
   const broker = await newTab(ORIGIN + "/index.html");
   ok("server mode detected", await broker.ev("appMode") === "server" && /SERVER MODE/.test(await broker.ev("document.getElementById('mode').textContent")));
-  await broker.ev(`handle("Rahul Tex ko 60x60 cambric, das hazaar meter, 108 rupaye per metre")`);
+  // typed input path (works without a mic): fill the box and submit the form
+  await broker.ev(`(() => { const b = document.getElementById("typed"); b.value = "Rahul Tex ko 60x60 cambric, das hazaar meter, 108 rupaye per metre"; document.getElementById("typed-form").requestSubmit(); })()`);
+  await sleep(300);
+  ok("typed deal is heard and parsed like speech", /Rahul Tex/.test(await broker.ev("document.getElementById('heard').textContent")) && await broker.ev("document.getElementById('typed').value") === "");
   for (const a of ["extra hai", "buyer ka", "2 percent", "90 cm", "navy blue", "30 din", "aane wala kal"]) await broker.ev(`handle(${JSON.stringify(a)})`);
   ok("reached review", /पूरी डील सुनिए/.test(await broker.ev("document.getElementById('question-text').textContent")));
   await broker.ev(`handle("हाँ")`); await sleep(1200);
