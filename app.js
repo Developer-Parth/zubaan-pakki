@@ -264,7 +264,7 @@ function render() {
 }
 
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-let rec = null, listening = false;
+let rec = null, listening = false, lastMicError = null;
 
 if (!SR) {
   statusEl.textContent = "इस ब्राउज़र में voice input नहीं है। Chrome/Edge में खोलिए।";
@@ -275,7 +275,7 @@ if (!SR) {
   rec.interimResults = false;
   rec.maxAlternatives = 1;
   rec.onresult = ev => handle(ev.results[0][0].transcript);
-  rec.onend = () => { listening = false; micBtn.classList.remove("listening"); statusEl.textContent = "माइक दबाइए और डील बोलिए"; };
+  rec.onend = () => { listening = false; micBtn.classList.remove("listening"); if (!lastMicError) statusEl.textContent = "माइक दबाइए और डील बोलिए"; };
   rec.onerror = ev => {
     const msg = {
       "not-allowed": "माइक की अनुमति नहीं मिली। ब्राउज़र सेटिंग में माइक ऑन करिए।",
@@ -284,6 +284,7 @@ if (!SR) {
       "network": "voice सेवा के लिए इंटरनेट चाहिए।",
       "audio-capture": "माइक नहीं मिला। माइक लगाकर फिर कोशिश करिए।"
     }[ev.error] || ("माइक दिक्कत: " + ev.error);
+    lastMicError = ev.error;   // keep the message visible: onend fires right after onerror
     statusEl.textContent = msg;
   };
 }
@@ -292,6 +293,7 @@ micBtn.addEventListener("click", () => {
   if (!rec) return;
   if (listening) { rec.stop(); return; }
   listening = true;
+  lastMicError = null;
   micBtn.classList.add("listening");
   statusEl.textContent = "सुन रहा हूँ...";
   rec.start();
