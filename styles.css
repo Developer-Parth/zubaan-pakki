@@ -41,3 +41,9 @@ h2 { font-size: 1.05rem; margin-top: 0; }
 .mode-server { background: #bbf7d0; color: #14532d; }
 .mode-checking { background: #e5e7eb; color: #374151; }
 .mode-down { background: #fecaca; color: #7f1d1d; }
+
+.typed{margin:14px 0 4px;text-align:left}
+.typed-label{display:block;font-size:14px;color:#585254;margin-bottom:6px}
+.typed-row{display:flex;gap:8px}
+.typed-row input{flex:1;min-width:0;font-size:16px;padding:12px;border:1.5px solid #d6c2b4;border-radius:10px;background:#fff}
+.typed-row button{font-size:16px;padding:12px 16px;border:0;border-radius:10px;background:#c2410c;color:#fff;font-weight:700;min-height:44px}
