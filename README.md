@@ -15,10 +15,12 @@ those, in short Hinglish questions:
 - payment kitne din mein?
 - delivery kab tak?
 
-The agent answers by voice. The app reads the complete terms back once; the
-broker confirms, then the same finished note is shown separately to the other
-party (buyer/seller) who says "haan" or asks for a change. Only after both
-sides agree is the deal note saved on the device.
+The agent answers by voice (yes/no buttons appear only at confirmation steps,
+never for categorical questions). The app reads the complete terms back once;
+the broker confirms, then the same finished note is shown separately to the
+buyer, then to the seller. Each says "haan" or asks for a change; any change
+request discards the draft so the deal is re-spoken. Only after all three -
+broker, buyer and seller - agree is the deal note saved on the device.
 
 ## What this is (and is not)
 
@@ -33,7 +35,7 @@ sides agree is the deal note saved on the device.
 ## Run it
 
 Open `index.html` in Chrome/Edge (mic needs permission and internet).
-`demo.html#collecting`, `#review`, `#counterparty`, `#saved` show the four
+`demo.html#collecting`, `#review`, `#buyer`, `#seller`, `#saved` show the five
 app states with scripted input (no mic needed).
 
 ## Tests
@@ -41,9 +43,9 @@ app states with scripted input (no mic needed).
 - `node tests/parser.test.js` - parser unit cases
 - `tests/dom-flow.test.html` - headless DOM flow tests (open in a browser or
   `google-chrome --headless=new --dump-dom`), covers the full
-  collect -> review -> broker confirm -> counterparty confirm -> save flow,
-  the cancel path, the counterparty change path, persistence, and the
-  mic-denied fallback.
+  collect -> review -> broker confirm -> buyer confirm -> seller confirm ->
+  save flow, the cancel path, buyer and seller change paths, persistence, and
+  the mic-denied fallback.
 
 All automated tests inject transcripts into the same handler the mic uses;
 live-microphone behaviour itself is not machine-tested.
