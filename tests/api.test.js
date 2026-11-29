@@ -88,7 +88,9 @@ async function call(base, method, p, { token, body, raw } = {}) {
   const C = await mk("deal C");
   await call(base, "POST", `/api/deals/${C.id}/confirm`, { token: C.tokens.buyer, body: { version: 1 } });
   r = await call(base, "POST", `/api/deals/${C.id}/amend`, { token: C.tokens.seller, body: { version: 1, term: "rate", value: "110" } });
-  ok("amend bumps version, resets all approvals", r.status === 200 && r.json.deal.version === 2 && r.json.deal.terms.rate.includes("110") && Object.values(r.json.deal.approvals).every(v => v === false), r.json);
+  ok("rate amendment without basis is refused (old rate had /metre) and changes nothing", r.status === 422 && r.json.error.code === "rate_basis_needed" && (await call(base, "GET", `/api/deals/${C.id}`, { token: C.tokens.seller })).json.deal.version === 1, r.json);
+  r = await call(base, "POST", `/api/deals/${C.id}/amend`, { token: C.tokens.seller, body: { version: 1, term: "rate", value: "110 rupaye per metre" } });
+  ok("amend bumps version, resets all approvals", r.status === 200 && r.json.deal.version === 2 && r.json.deal.terms.rate === "₹110/metre" && Object.values(r.json.deal.approvals).every(v => v === false), r.json);
   ok("amend changes terms hash", r.json.deal.termsHash !== hash1);
   r = await call(base, "POST", `/api/deals/${C.id}/confirm`, { token: C.tokens.buyer, body: { version: 1 } });
   ok("confirming the old version after amend is stale", r.status === 409 && r.json.error.code === "stale_version");
