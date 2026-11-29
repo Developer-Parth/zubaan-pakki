@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Zubaan Pakki - डील नोट देखिए</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>ज़ुबान पक्की <span class="en">Zubaan Pakki</span></h1>
+    <p class="tagline">आपके लिए भेजा गया डील नोट। पढ़िए, फिर "हाँ" या बदलाव।</p>
+  </header>
+  <main>
+    <section id="deal-card">
+      <p id="loading">नोट खुल रहा है...</p>
+      <h2 id="role" hidden></h2>
+      <p id="state" class="reply" hidden></p>
+      <pre id="note" hidden></pre>
+      <div id="approvals"></div>
+      <p id="error" class="error" role="alert"></p>
+      <div id="controls" class="party-controls"></div>
+      <p class="disclaimer">यह नोट सिर्फ़ समझौते की clarity के लिए है, कानूनी या सबूत का रिकॉर्ड नहीं। यह लिंक बस दिखाता है कि आपके पास लिंक है। इससे आपकी पहचान verify नहीं होती।</p>
+    </section>
+  </main>
+  <script src="parser.js"></script>
+  <script src="client.js"></script>
+  <script src="party.js"></script>
+</body>
+</html>
