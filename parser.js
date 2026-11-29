@@ -138,8 +138,8 @@ function parseTermAnswer(key, raw) {
     return q ? q[1].replace(/,/g, "") + " " + q[2] : null;
   }
   if (key === "rate") {
-    const r = text.match(/(\d+(?:\.\d+)?)/);
-    return r ? "₹" + r[1] : null;
+    const r = text.match(/(\d+(?:\.\d+)?)(?:\s*(?:rupaye|rupees|rs|रुपये|रुपए))?(?:\s*(?:per|\/|prati|प्रति)\s*(\w+))?/);
+    return r ? "₹" + r[1] + (r[2] ? "/" + r[2] : "") : null;   // keep the rate basis when it was said
   }
   if (key === "cashDiscount") {
     const m = text.match(/(\d+(?:\.\d+)?)/);
