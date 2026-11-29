@@ -114,8 +114,8 @@ function createServer({ dbFile = ":memory:", rateLimit = { windowMs: 60000, max:
         const { deal, party } = authorize(req, m[1]);
         if (deal.status !== "pending") throw new HttpError(409, "not_pending", "deal is " + deal.status);
         if (!body || body.version !== deal.version) throw new HttpError(409, "stale_version", "the deal changed; current version is " + deal.version);
-        const a = validateAmend(body);
         const terms = JSON.parse(deal.terms_json);
+        const a = validateAmend(body, terms);
         const before = terms[a.term];
         terms[a.term] = a.value;
         const t2 = validateTerms(terms);   // whole note must still be valid (e.g. delivery date)
