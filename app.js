@@ -21,8 +21,9 @@ function speak(text, display) {
 }
 
 // ---- deal state machine ----
-// idle -> collecting (asking missing terms) -> reviewing (broker read-back)
-//      -> counterparty (buyer/seller shown the finished note separately) -> saved
+// idle -> collecting (asking missing terms; voice only, no yes/no buttons)
+//      -> reviewing (broker read-back) -> buyer-confirm -> seller-confirm -> saved
+// Broker, buyer and seller each confirm separately; only then is the note saved.
 let deal = null;        // { terms: {}, queue: [missing keys], stage }
 let currentQuestion = null;
 
@@ -40,9 +41,10 @@ function startDeal(raw) {
 function askNext() {
   currentQuestion = deal.queue[0];
   const label = TERM_LABELS[currentQuestion];
-  const q = `एक बात पक्की कर लें - ${label}`;
+  const q = `एक बात पक्की कर लें - ${label}\n(जवाब बोलिए)`;
   questionEl.textContent = q;
   confirmPanel.hidden = false;
+  confirmActions.hidden = true;   // categorical questions: voice answer, no yes/no
   speak(q, "");
 }
 
@@ -67,18 +69,30 @@ function beginReview() {
   deal.stage = "reviewing";
   currentQuestion = null;
   const full = "पूरी डील सुनिए:\n" + termsText();
-  questionEl.textContent = full + "\n\nदोनों पार्टी सुन लें। पक्का करने के लिए बोलिए \"हाँ\" या ✓ दबाइए।";
+  questionEl.textContent = full + "\n\nब्रोकर पक्का करे: बोलिए \"हाँ\" या ✓ दबाइए।";
   confirmPanel.hidden = false;
+  confirmActions.hidden = false;
   speak("पूरी डील सुनिए। " + REQUIRED_TERMS_ORDER().map(k => `${TERM_LABELS[k]} - ${deal.terms[k]}`).join(". "), "");
 }
 
 function agentConfirm() {
-  deal.stage = "counterparty";
+  deal.stage = "buyer-confirm";
   currentQuestion = null;
   const note = "पूरी डील:\n" + termsText();
-  questionEl.textContent = note + "\n\nब्रोकर ने पक्का किया। अब यही नोट दोसरी पार्टी (buyer/seller) को अलग से दिखाएँ - वो बोले \"हाँ\" या \"change\"।";
+  questionEl.textContent = note + "\n\nब्रोकर ने पक्का किया। अब यही नोट BUYER को अलग से दिखाएँ - buyer बोले \"हाँ\" या \"change\"।";
   confirmPanel.hidden = false;
-  speak("ब्रोकर ने पक्का किया। अब दोसरी पार्टी से सुनवाइए।", "");
+  confirmActions.hidden = false;
+  speak("ब्रोकर ने पक्का किया। अब buyer से सुनवाइए।", "");
+}
+
+function buyerConfirm() {
+  deal.stage = "seller-confirm";
+  currentQuestion = null;
+  const note = "पूरी डील:\n" + termsText();
+  questionEl.textContent = note + "\n\nब्रोकर और buyer राज़ी। अब यही नोट SELLER को अलग से दिखाएँ - seller बोले \"हाँ\" या \"change\"।";
+  confirmPanel.hidden = false;
+  confirmActions.hidden = false;
+  speak("buyer राज़ी। अब seller से सुनवाइए।", "");
 }
 
 function confirmDeal() {
@@ -88,7 +102,7 @@ function confirmDeal() {
   saveDeals(deals);
   deal = null;
   confirmPanel.hidden = true;
-  speak("दोनों पार्टी राज़ी। डील नोट सेव हो गई। यह सिर्फ समझौते का नोट है, कोई कानूनी रिकॉर्ड नहीं।");
+  speak("ब्रोकर, buyer और seller - तीनों राज़ी। डील नोट सेव हो गई। यह सिर्फ समझौते का नोट है, कोई कानूनी रिकॉर्ड नहीं।");
   render();
 }
 
@@ -109,12 +123,19 @@ function handle(raw) {
       if (YES.test(raw.trim())) { agentConfirm(); return; }
       if (NO.test(raw.trim())) { cancelDeal(); return; }
     }
-    if (deal.stage === "counterparty") {
-      if (YES.test(raw.trim())) { confirmDeal(); return; }
-      // any change request from the counterparty: deal must be re-spoken
+    if (deal.stage === "buyer-confirm") {
+      if (YES.test(raw.trim())) { buyerConfirm(); return; }
       deal = null;
       confirmPanel.hidden = true;
-      speak("दोसरी पार्टी ने change माँगा। बदली हुई डील शुरू से फिर बोलिए।");
+      speak("buyer ने change माँगा। बदली हुई डील शुरू से फिर बोलिए।");
+      render();
+      return;
+    }
+    if (deal.stage === "seller-confirm") {
+      if (YES.test(raw.trim())) { confirmDeal(); return; }
+      deal = null;
+      confirmPanel.hidden = true;
+      speak("seller ने change माँगा। बदली हुई डील शुरू से फिर बोलिए।");
       render();
       return;
     }
@@ -142,13 +163,15 @@ const heardEl = document.getElementById("heard");
 const replyEl = document.getElementById("reply");
 const confirmPanel = document.getElementById("confirm-panel");
 const questionEl = document.getElementById("question-text");
+const confirmActions = document.querySelector(".confirm-actions");
 const confirmYes = document.getElementById("confirm-yes");
 const confirmNo = document.getElementById("confirm-no");
 
 confirmYes.addEventListener("click", () => {
   if (!deal) return;
   if (deal.stage === "reviewing") agentConfirm();
-  else if (deal.stage === "counterparty") confirmDeal();
+  else if (deal.stage === "buyer-confirm") buyerConfirm();
+  else if (deal.stage === "seller-confirm") confirmDeal();
 });
 confirmNo.addEventListener("click", () => { if (deal) cancelDeal(); });
 
