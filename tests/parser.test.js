@@ -55,5 +55,21 @@ expect("ans no kasar", parseTermAnswer("cashDiscount", "koi nahi") === "No kasar
 expect("ans fold", parseTermAnswer("foldLength", "60") === "60");
 expect("ans unclear", parseTermAnswer("shade", "pata nahi") === null);
 
+// 7. construction like 60x60 is NOT a fold length; fold needs the fold word
+d = parseDeal("Rahul Tex ko 60x60 cambric, das hazaar meter, 108 pe fix");
+expect("60x60 not fold", d.terms.foldLength == null);
+expect("fold missing after 60x60", d.missing.includes("foldLength"));
+d = parseDeal("Agarwal Bros ko 2000 metre poplin 45 rupaye, fold 90");
+expect("fold 90", d.terms.foldLength === "90");
+d = parseDeal("Agarwal Bros ko 2000 metre poplin 45 rupaye, 100 ka fold");
+expect("100 ka fold", d.terms.foldLength === "100");
+d = parseDeal("Agarwal Bros ko 2000 metre poplin 45 rupaye, fold length 100");
+expect("fold length 100", d.terms.foldLength === "100");
+// bare 60 in a deal utterance is not a fold
+d = parseDeal("Gupta Fabrics se 60 than shirting, rate 62 rupaye");
+expect("bare 60 qty not fold", d.terms.foldLength == null && d.terms.quantity === "60 than");
+// but as the direct answer to the fold question, a bare number is the answer
+expect("ans bare 60 to fold question", parseTermAnswer("foldLength", "60") === "60");
+
 console.log(failed ? `${failed} failure(s)` : "all parser cases pass");
 process.exit(failed ? 1 : 0);
