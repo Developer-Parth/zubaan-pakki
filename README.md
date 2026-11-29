@@ -7,20 +7,30 @@ A textile commission agent (dalal) speaks a deal out loud, e.g.
 The app finds which commonly-disputed terms were not said and asks only about
 those, in short Hinglish questions:
 
+- fabric/construction kya hai? (extracted from the utterance, e.g. "60x60 cambric", or asked)
 - GST extra hai ya inclusive?
 - freight/transport ka kharcha kiska?
 - cash discount/kasar kitna?
-- fold length kitna?
+- fold length kitna? (unit required - cm/inch; a bare number is asked again)
 - shade/colour kaunsa?
 - payment kitne din mein?
 - delivery kab tak?
 
 The agent answers by voice (yes/no buttons appear only at confirmation steps,
-never for categorical questions). The app reads the complete terms back once;
+never for categorical questions). The review shows the original spoken
+transcript next to the structured terms, preserves the fabric/construction
+("60x60 cambric"), and resolves relative delivery words ("kal") to an explicit
+date - deterministically, never guessed; a vague delivery is flagged
+"तारीख़ पक्की करें" instead. The app reads the complete terms back once;
 the broker confirms, then the same finished note is shown separately to the
-buyer, then to the seller. Each says "haan" or asks for a change; any change
-request discards the draft so the deal is re-spoken. Only after all three -
-broker, buyer and seller - agree is the deal note saved on the device.
+buyer, then to the seller. Each says "haan" or asks for a change. A change
+request opens an amendment: the term is re-asked, then ALL approvals reset -
+broker, buyer and seller each confirm again. Only after all three agree is
+the deal note saved on the device, with the original transcript attached.
+
+Identity limitation: this demo runs on one device and simulates the three
+roles; buyer/seller button taps are not authenticated identities. A real
+deployment would confirm each party on their own device.
 
 ## What this is (and is not)
 
