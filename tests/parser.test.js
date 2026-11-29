@@ -4,6 +4,9 @@ const { parseDeal, parseTermAnswer, REQUIRED_TERMS, resolveDelivery, deliveryNee
 let failed = 0;
 function expect(name, cond) { if (!cond) { failed++; console.error("FAIL", name); } }
 
+expect("rate answer keeps basis", parseTermAnswer("rate", "110 rupaye per metre") === "₹110/metre");
+expect("rate answer slash basis", parseTermAnswer("rate", "Rs 110/metre") === "₹110/metre");
+expect("rate answer bare number has no basis", parseTermAnswer("rate", "110") === "₹110");
 // 1. full-ish deal: party, quantity, rate found; gst/freight/shade/payment/delivery missing
 let d = parseDeal("Sharma Textiles ko 10,000 metre suiting, 108 rupaye per metre");
 expect("party", d.terms.party === "Sharma Textiles");
