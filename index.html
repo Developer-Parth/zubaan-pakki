@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="hi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="theme-color" content="#7c2d12" />
+  <title>Zubaan Pakki - डील पक्की करने से पहले</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header>
+    <h1>ज़ुबान पक्की <span class="en">Zubaan Pakki</span></h1>
+    <p class="tagline">डील बोलिए, छूटी हुई बातें हम पूछेंगे। Speak the deal, we ask what's missing.</p>
+  </header>
+
+  <main>
+    <section class="mic-panel">
+      <button id="mic" aria-label="deal bolne ke liye dabayein">🎙️</button>
+      <p id="status">माइक दबाइए और डील बोलिए</p>
+      <p id="heard" class="heard"></p>
+      <p id="reply" class="reply"></p>
+      <div id="confirm-panel" class="confirm" hidden>
+        <p id="question-text"></p>
+        <div class="confirm-actions">
+          <button id="confirm-yes" class="yes">✓ हाँ, पक्का</button>
+          <button id="confirm-no" class="no">✗ नहीं</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="examples">
+      <h2>ऐसे बोलिए</h2>
+      <ul>
+        <li>"Rahul Tex ko 60x60 cambric, das hazaar meter, 108 rupaye per metre"</li>
+        <li>"Sharma Textiles ko 10,000 metre suiting, 108 rupaye per metre"</li>
+        <li>"Gupta Fabrics se 500 than shirting, rate 62 rupaye"</li>
+      </ul>
+      <p class="note">पूरी डील पहले ब्रोकर सुनकर पक्का करता है, फिर वही नोट दोसरी पार्टी को अलग से दिखाया जाता है। दोनों के "हाँ" के बाद ही नोट सेव होता है।</p>
+      <p class="note">हर बोली गई डील पर ऐप पूछता है: GST extra ya inclusive? Freight kiska? Kasar kitna? Fold kitna? Shade kaunsa? Payment kitne din? Delivery kab? - ताकि बाद में झगड़ा न हो।</p>
+    </section>
+
+    <section class="deals">
+      <h2>पक्की डील नोट्स</h2>
+      <ul id="deals"></ul>
+      <p id="empty">अभी कोई डील नोट नहीं। पहली डील बोलिए।</p>
+      <p class="disclaimer">डील नोट सिर्फ समझौते की clarity के लिए है - कोई कानूनी या सबूत का रिकॉर्ड नहीं है। सारे नाम उदाहरण हैं।</p>
+    </section>
+  </main>
+
+  <script>
+    if ("serviceWorker" in navigator && location.protocol.startsWith("http")) {
+      navigator.serviceWorker.register("sw.js").catch(() => {});
+    }
+  </script>
+  <script src="parser.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
