@@ -21,7 +21,7 @@ let fails = 0;
 const expect = (n, c) => { if (!c) { fails++; console.log("FAIL " + n); } };
 const run = async req => { let p; listeners.fetch({ request: req, respondWith: x => { p = x; } }); return p; };
 (async () => {
-  expect("cache name bumped", /zubaan-pakki-v2/.test(src));
+  expect("cache name bumped", /zubaan-pakki-v3/.test(src));
   const online1 = await run({ url: "http://x/app.js", method: "GET" });
   expect("online returns fresh network copy", online1.body === "fresh");
   await new Promise(r => setTimeout(r, 20));
