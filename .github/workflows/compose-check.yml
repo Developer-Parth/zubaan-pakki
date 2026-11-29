@@ -17,8 +17,11 @@ jobs:
           done
           grep -q "Zubaan Pakki" index.out
           curl -fsS http://localhost:8080/app.js | grep -q "deliveryDate"
+          curl -fsS http://localhost:8080/api/health | grep -q '"ok":true'
       - name: Parser tests
         run: node tests/parser.test.js
+      - name: API tests
+        run: node --no-warnings tests/api.test.js
       - name: Stop
         if: always()
         run: docker compose down
