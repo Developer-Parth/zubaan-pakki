@@ -296,6 +296,17 @@ if (!SR) {
   };
 }
 
+// Typed input: same handler as speech, so it works when the mic or voice service is unavailable.
+const typedForm = document.getElementById("typed-form");
+if (typedForm) typedForm.addEventListener("submit", ev => {
+  ev.preventDefault();
+  const box = document.getElementById("typed");
+  const text = box.value.trim();
+  if (!text) return;
+  box.value = "";
+  handle(text);
+});
+
 micBtn.addEventListener("click", () => {
   if (!rec) return;
   if (listening) { rec.stop(); return; }
