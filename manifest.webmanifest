@@ -1,0 +1,9 @@
+{
+  "name": "Zubaan Pakki",
+  "short_name": "ZubaanPakki",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#fff7ed",
+  "theme_color": "#7c2d12",
+  "lang": "hi"
+}
