@@ -91,6 +91,7 @@ function beginReview() {
 }
 
 function agentConfirm() {
+  if (serverMode) { shareDeal(); return; }
   deal.stage = "buyer-confirm";
   currentQuestion = null;
   const note = "पूरी डील:\n" + termsText();
@@ -300,3 +301,69 @@ micBtn.addEventListener("click", () => {
 });
 
 render();
+
+
+// ---- server mode: the deal is saved on the server and buyer/seller confirm on their own devices ----
+// Falls back to the on-device simulation above when no server answers (e.g. static hosting).
+let serverMode = false;
+const SHARED_KEY = "zubaan-pakki-shared-v1";   // [{ id, token }] broker tokens kept on this device
+let sharedPoll = null;
+function sharedList() { try { return JSON.parse(localStorage.getItem(SHARED_KEY)) || []; } catch { return []; } }
+
+async function shareDeal() {
+  const err = document.getElementById("shared-error");
+  try {
+    const out = await ZP.api("POST", "/api/deals", null, { brokerConfirmed: true, transcript: deal.transcript, terms: deal.terms });
+    const list = sharedList(); list.push({ id: out.id, token: out.tokens.broker });
+    localStorage.setItem(SHARED_KEY, JSON.stringify(list.slice(-20)));
+    deal = null; currentQuestion = null;
+    confirmPanel.hidden = true;
+    speak("डील server पर सेव हो गई। Buyer और seller को उनके लिंक भेजिए।");
+    showShared(out.id, out.tokens.broker, out.tokens);
+  } catch (e) {
+    questionEl.textContent = "सेव नहीं हो पाया: " + e.message + "\n\nनोट वैसा ही है। फिर से ✓ दबाइए।";
+  }
+}
+
+function linkFor(id, token) { return location.origin + "/party.html#d=" + encodeURIComponent(id) + "&t=" + encodeURIComponent(token); }
+
+async function showShared(id, brokerToken, tokens) {
+  const box = document.getElementById("shared");
+  box.hidden = false;
+  const err = document.getElementById("shared-error");
+  const links = document.getElementById("shared-links");
+  const paint = d => {
+    document.getElementById("shared-state").textContent = ZP.STATUS_HI[d.status] + " (version " + d.version + ")";
+    document.getElementById("shared-note").textContent = ZP.noteText(d);
+    const ap = document.getElementById("shared-approvals"); ap.innerHTML = ""; ap.appendChild(ZP.approvalsEl(d));
+    const act = document.activeElement, ctl = document.getElementById("shared-controls");
+    if (!(ctl.contains(act) && act.tagName === "INPUT")) ZP.controls(ctl, d, brokerToken, paint, m => { err.textContent = m || ""; });
+    if (d.status !== "pending" && sharedPoll) { clearInterval(sharedPoll); sharedPoll = null; }
+  };
+  if (tokens) {   // links are only shown right after creation; the server keeps only hashes
+    links.innerHTML = "";
+    for (const role of ["buyer", "seller"]) {
+      const url = linkFor(id, tokens[role]);
+      const p = document.createElement("p"); p.textContent = ZP.ROLE_HI[role] + " का लिंक:";
+      const row = document.createElement("div"); row.className = "link-row"; row.textContent = url;
+      const copy = document.createElement("button"); copy.textContent = "कॉपी";
+      copy.onclick = async () => { try { await navigator.clipboard.writeText(url); copy.textContent = "कॉपी हो गया"; } catch { copy.textContent = "लिंक चुनकर कॉपी करें"; } };
+      const wa = document.createElement("a"); wa.textContent = "WhatsApp पर भेजें"; wa.target = "_blank"; wa.rel = "noopener noreferrer";
+      wa.href = "https://wa.me/?text=" + encodeURIComponent("ज़ुबान पक्की डील नोट: " + url);
+      links.append(p, row, copy, wa);
+    }
+  }
+  const load = async () => { try { paint((await ZP.api("GET", "/api/deals/" + id, brokerToken)).deal); err.textContent = ""; } catch (e) { err.textContent = e.message; } };
+  await load();
+  if (sharedPoll) clearInterval(sharedPoll);
+  sharedPoll = setInterval(load, 4000);
+}
+
+if (typeof fetch === "function" && location.protocol.startsWith("http")) {
+  fetch("/api/health").then(r => r.ok ? r.json() : null).then(j => {
+    if (!j || !j.ok) return;
+    serverMode = true;
+    const last = sharedList().slice(-1)[0];
+    if (last) showShared(last.id, last.token, null);
+  }).catch(() => {});
+}
