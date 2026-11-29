@@ -29,7 +29,7 @@ let currentQuestion = null;
 
 function startDeal(raw) {
   const parsed = parseDeal(raw);
-  deal = { terms: parsed.terms, queue: parsed.missing.slice(), stage: "collecting" };
+  deal = { terms: parsed.terms, queue: parsed.missing.slice(), stage: "collecting", transcript: raw };
   heardEl.textContent = "“" + raw + "”";
   if (deal.queue.length === 0) {
     beginReview();
@@ -60,15 +60,24 @@ function answerTerm(raw) {
   return true;
 }
 
+function termDisplay(k) {
+  const v = deal.terms[k];
+  if (k === "delivery") {
+    const resolved = resolveDelivery(v);
+    if (resolved) return `${v} (${resolved})`;
+    if (deliveryNeedsClarification(v)) return `${v} (तारीख़ पक्की करें)`;
+  }
+  return v;
+}
 function termsText() {
-  return REQUIRED_TERMS_ORDER().map(k => `${TERM_LABELS[k]}: ${deal.terms[k]}`).join("\n");
+  return REQUIRED_TERMS_ORDER().map(k => `${TERM_LABELS[k]}: ${termDisplay(k)}`).join("\n");
 }
 function REQUIRED_TERMS_ORDER() { return REQUIRED_TERMS.map(t => t.key); }
 
 function beginReview() {
   deal.stage = "reviewing";
   currentQuestion = null;
-  const full = "पूरी डील सुनिए:\n" + termsText();
+  const full = "मूल बोली: \"" + deal.transcript + "\"\n\nपूरी डील सुनिए:\n" + termsText();
   questionEl.textContent = full + "\n\nब्रोकर पक्का करे: बोलिए \"हाँ\" या ✓ दबाइए।";
   confirmPanel.hidden = false;
   confirmActions.hidden = false;
@@ -79,7 +88,7 @@ function agentConfirm() {
   deal.stage = "buyer-confirm";
   currentQuestion = null;
   const note = "पूरी डील:\n" + termsText();
-  questionEl.textContent = note + "\n\nब्रोकर ने पक्का किया। अब यही नोट BUYER को अलग से दिखाएँ - buyer बोले \"हाँ\" या \"change\"।";
+  questionEl.textContent = note + "\n\nब्रोकर ने पक्का किया। अब यही नोट BUYER को अलग से दिखाएँ - buyer बोले \"हाँ\" या \"change\"।\n(demo: एक ही device पर चल रहा है - buyer/seller की पहचान अलग से verify नहीं होती)";
   confirmPanel.hidden = false;
   confirmActions.hidden = false;
   speak("ब्रोकर ने पक्का किया। अब buyer से सुनवाइए।", "");
@@ -89,14 +98,14 @@ function buyerConfirm() {
   deal.stage = "seller-confirm";
   currentQuestion = null;
   const note = "पूरी डील:\n" + termsText();
-  questionEl.textContent = note + "\n\nब्रोकर और buyer राज़ी। अब यही नोट SELLER को अलग से दिखाएँ - seller बोले \"हाँ\" या \"change\"।";
+  questionEl.textContent = note + "\n\nब्रोकर और buyer राज़ी। अब यही नोट SELLER को अलग से दिखाएँ - seller बोले \"हाँ\" या \"change\"।\n(demo: एक ही device पर चल रहा है - buyer/seller की पहचान अलग से verify नहीं होती)";
   confirmPanel.hidden = false;
   confirmActions.hidden = false;
   speak("buyer राज़ी। अब seller से सुनवाइए।", "");
 }
 
 function confirmDeal() {
-  const note = { terms: { ...deal.terms }, at: new Date().toISOString() };
+  const note = { terms: { ...deal.terms }, transcript: deal.transcript, deliveryResolved: resolveDelivery(deal.terms.delivery), at: new Date().toISOString() };
   const deals = loadDeals();
   deals.push(note);
   saveDeals(deals);
@@ -113,6 +122,44 @@ function cancelDeal() {
   render();
 }
 
+const AMEND = /change|badal|badlo|बदल/;
+const TERM_ALIASES = [
+  ["party", ["party", "पार्टी", "naam", "नाम"]],
+  ["quantity", ["quantity", "maal", "माल", "metre", "मीटर", "kitna"]],
+  ["fabric", ["fabric", "kapda", "कपड़ा", "construction", "cambric"]],
+  ["rate", ["rate", "भाव", "दाम", "daam"]],
+  ["gst", ["gst", "जीएसटी"]],
+  ["freight", ["freight", "transport", "भाड़ा", "bhada"]],
+  ["cashDiscount", ["kasar", "कसर", "discount"]],
+  ["foldLength", ["fold", "फोल्ड"]],
+  ["shade", ["shade", "कलर", "colour", "color", "rang"]],
+  ["paymentDays", ["payment", "पैसा", "udhaar", "उधार", "din"]],
+  ["delivery", ["delivery", "डिलीवरी", "tarikh", "तारीख"]],
+];
+function termFromUtterance(raw) {
+  const t = raw.toLowerCase();
+  for (const [key, words] of TERM_ALIASES) if (words.some(w => t.includes(w))) return key;
+  return null;
+}
+function beginAmend(raw, who) {
+  heardEl.textContent = "\"" + raw + "\"";
+  const key = termFromUtterance(raw);
+  if (key) { askAmend(key); return; }
+  deal.stage = "amend-select";
+  confirmActions.hidden = true;
+  questionEl.textContent = who + " ने change माँगा। कौन सी बात बदलनी है? बोलिए: party, quantity, fabric, rate, GST, freight, kasar, fold, shade, payment, delivery.";
+  speak("कौन सी बात बदलनी है?", "");
+}
+function askAmend(key) {
+  deal.stage = "amend-collect";
+  currentQuestion = key;
+  confirmPanel.hidden = false;
+  confirmActions.hidden = true;
+  const q = "ठीक है - नया " + TERM_LABELS[key];
+  questionEl.textContent = q + "\n(जवाब बोलिए; बदलाव के बाद ब्रोकर, buyer, seller तीनों फिर से पक्का करेंगे)";
+  speak(q, "");
+}
+
 const YES = /^(हाँ|हां|haan|han|yes|ha|sahi|ठीक|theek|ok|okay|pakka|पक्का|save)(?=$|[\s.!])/i;
 const NO = /^(नहीं|nahi|nahin|no|cancel|galat|गलत|mat|मत)(?=$|[\s.!])/i;
 
@@ -122,21 +169,30 @@ function handle(raw) {
     if (deal.stage === "reviewing") {
       if (YES.test(raw.trim())) { agentConfirm(); return; }
       if (NO.test(raw.trim())) { cancelDeal(); return; }
+      if (AMEND.test(raw.trim())) { beginAmend(raw, "ब्रोकर"); return; }
     }
     if (deal.stage === "buyer-confirm") {
       if (YES.test(raw.trim())) { buyerConfirm(); return; }
-      deal = null;
-      confirmPanel.hidden = true;
-      speak("buyer ने change माँगा। बदली हुई डील शुरू से फिर बोलिए।");
-      render();
+      beginAmend(raw, "buyer");
       return;
     }
     if (deal.stage === "seller-confirm") {
       if (YES.test(raw.trim())) { confirmDeal(); return; }
-      deal = null;
-      confirmPanel.hidden = true;
-      speak("seller ने change माँगा। बदली हुई डील शुरू से फिर बोलिए।");
-      render();
+      beginAmend(raw, "seller");
+      return;
+    }
+    if (deal.stage === "amend-select") {
+      const key = termFromUtterance(raw);
+      if (key) askAmend(key);
+      else { questionEl.textContent = "कौन सी बात बदलनी है? बोलिए: party, quantity, fabric, rate, GST, freight, kasar, fold, shade, payment, delivery."; speak("कौन सी बात बदलनी है?", ""); }
+      return;
+    }
+    if (deal.stage === "amend-collect") {
+      const val = parseTermAnswer(currentQuestion, raw);
+      if (val == null) { speak("समझ नहीं आया। " + TERM_LABELS[currentQuestion], "समझ नहीं आया। " + TERM_LABELS[currentQuestion]); return; }
+      deal.terms[currentQuestion] = val;
+      heardEl.textContent = "\"" + raw + "\"";
+      beginReview();   // amendment resets ALL approvals: broker, buyer, seller confirm again
       return;
     }
     if (deal.stage === "collecting") {
