@@ -1,0 +1,112 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Zubaan Pakki DOM flow tests</title></head>
+<body>
+<button id="mic"></button>
+<p id="status"></p><p id="heard"></p><p id="reply"></p>
+<div id="confirm-panel" hidden><p id="question-text"></p>
+  <button id="confirm-yes"></button><button id="confirm-no"></button></div>
+<ul id="deals"></ul><p id="empty"></p>
+<pre id="out"></pre>
+<script src="../parser.js"></script>
+<script src="../app.js"></script>
+<script>
+const out = [];
+function ok(name, cond) { out.push((cond ? "PASS " : "FAIL ") + name); }
+
+try {
+  localStorage.clear();
+
+  // 1. speak a partial deal: app must NOT save; it must ask the first missing term
+  handle("Sharma Textiles ko 10,000 metre suiting, 108 rupaye per metre");
+  ok("nothing saved on first utterance", loadDeals().length === 0);
+  ok("panel shown for missing term", !document.getElementById("confirm-panel").hidden);
+  ok("asks GST first (first missing in checklist order)", /GST/.test(document.getElementById("question-text").textContent));
+
+  // 2. answer each missing term by voice; app asks only what is still missing
+  handle("extra hai");                       // GST
+  ok("next asks freight", /freight/i.test(document.getElementById("question-text").textContent));
+  handle("buyer ka");                        // freight
+  ok("next asks kasar", /kasar|cash discount/i.test(document.getElementById("question-text").textContent));
+  handle("2 percent");                       // kasar
+  ok("next asks fold", /fold/i.test(document.getElementById("question-text").textContent));
+  handle("60");                              // fold length
+  ok("next asks shade", /shade|colour/i.test(document.getElementById("question-text").textContent));
+  handle("navy blue");                       // shade
+  ok("next asks payment days", /payment/i.test(document.getElementById("question-text").textContent));
+  handle("30 din");                          // paymentDays
+  ok("next asks delivery", /delivery/i.test(document.getElementById("question-text").textContent));
+  ok("still nothing saved mid-collection", loadDeals().length === 0);
+
+  // 3. an unparseable answer keeps the same question open
+  handle("pata nahi kya bolun");
+  ok("unclear answer keeps asking delivery", /delivery/i.test(document.getElementById("question-text").textContent));
+  ok("unclear answer writes nothing", loadDeals().length === 0);
+
+  // 4. last answer triggers the full read-back (review stage)
+  handle("kal tak");
+  const q = document.getElementById("question-text").textContent;
+  ok("review read-back shown", /पूरी डील/.test(q));
+  ok("read-back includes GST extra", /GST extra/.test(q));
+  ok("read-back includes rate", /108/.test(q));
+  ok("read-back includes 30 din", /30 din/.test(q));
+  ok("read-back includes kasar", /2% kasar/.test(q));
+  ok("read-back includes fold", /fold 60|60/.test(q));
+  ok("still not saved before final haan", loadDeals().length === 0);
+
+  // 5. broker confirms, then the counterparty separately confirms; only then is it saved
+  handle("हाँ");
+  ok("not saved until counterparty confirms", loadDeals().length === 0);
+  ok("counterparty prompt shown", /दोसरी पार्टी/.test(document.getElementById("question-text").textContent));
+  handle("हाँ");
+  ok("saved after both sides confirm", loadDeals().length === 1);
+  const d = loadDeals()[0];
+  ok("terms complete", d.terms.gst === "GST extra" && d.terms.freight === "Freight buyer ka" && d.terms.cashDiscount === "2% kasar" && d.terms.foldLength === "60" && d.terms.shade === "navy blue" && d.terms.paymentDays === "30 din" && d.terms.delivery === "kal tak");
+  ok("party + quantity + rate kept", d.terms.party === "Sharma Textiles" && d.terms.quantity === "10000 metre" && d.terms.rate === "₹108/metre");
+  ok("panel hidden after save", document.getElementById("confirm-panel").hidden);
+  ok("reply carries no-legal-record disclaimer", /कानूनी/.test(document.getElementById("reply").textContent));
+  ok("reply notes both sides agreed", /दोनों पार्टी/.test(document.getElementById("reply").textContent));
+
+  // 6. cancel path discards a deal fully
+  handle("Gupta Fabrics se 500 than shirting, rate 62 rupaye");
+  handle("inclusive");    // GST
+  handle("seller ka");    // freight
+  handle("koi nahi");     // kasar
+  handle("60");           // fold
+  handle("red");          // shade
+  handle("cash");         // junk for paymentDays
+  handle("45 din");       // paymentDays
+  handle("somvar");       // delivery
+  document.getElementById("confirm-no").click();
+  ok("cancel discards", loadDeals().length === 1);
+
+  // 7. persistence: re-render from storage shows the saved note
+  document.getElementById("deals").innerHTML = "";
+  render();
+  ok("reload render shows saved deal", /Sharma Textiles/.test(document.getElementById("deals").innerText));
+
+  // 7b. counterparty change request discards without saving
+  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40, shade grey, payment 20 din, delivery kal");
+  handle("हाँ");  // broker confirms
+  handle("change maangna hai");  // counterparty asks for a change
+  ok("counterparty change discards unsaved", loadDeals().length === 1);
+
+  // 8. a full deal in one utterance goes straight to review, no questions
+  handle("Verma Sarees ko 200 piece dress material 300 rupaye, gst inclusive, freight included, 2 percent kasar, fold 60, shade red, payment 15 din, delivery kal");
+  const q2 = document.getElementById("question-text").textContent;
+  ok("complete deal jumps to review", /पूरी डील/.test(q2));
+  handle("nahi");
+  ok("nahi at review discards", loadDeals().length === 1);
+
+  // 9. mic permission denied -> friendly Hindi status
+  if (rec) {
+    rec.onerror({ error: "not-allowed" });
+    ok("mic denied shows Hindi guidance", /अनुमति/.test(document.getElementById("status").textContent));
+  } else {
+    ok("no SpeechRecognition: unsupported message shown", /voice input नहीं है/.test(document.getElementById("status").textContent));
+  }
+} catch (e) {
+  out.push("ERROR " + (e && e.message));
+}
+document.getElementById("out").textContent = out.join("\n") + "\nDONE";
+</script>
+</body></html>
