@@ -90,6 +90,7 @@ function conn(url) {
   await broker.ev(`handle("हाँ")`); await sleep(1200);
   const q = await broker.ev("document.getElementById('question-text').textContent");
   ok("server down: error shown, nothing saved or simulated", /सेव नहीं हो पाया/.test(q) && await broker.ev("localStorage.getItem('zubaan-pakki-v1')") === null, q.slice(0, 120));
+  ok("old shared panel is labelled OFFLINE / last known when the server is gone", await broker.ev("!document.getElementById('shared-stale').hidden"));
   ok("banner flips to SERVER नहीं मिला after failed save", /SERVER नहीं मिला/.test(await broker.ev("document.getElementById('mode').textContent")));
   await shot(broker, "broker-server-down");
   await broker.send("Page.reload"); await sleep(2500);
@@ -98,6 +99,9 @@ function conn(url) {
   for (const a of ["inclusive", "seller ka", "koi nahi", "60 cm", "red", "45 din", "30 tarikh"]) await broker.ev(`handle(${JSON.stringify(a)})`);
   await broker.ev(`handle("हाँ")`); await sleep(1500);
   ok("down mode refuses to simulate on broker confirm", /Server से जुड़ नहीं पाए/.test(await broker.ev("document.getElementById('question-text').textContent")) && await broker.ev("localStorage.getItem('zubaan-pakki-v1')") === null);
+  await sleep(4500);
+  ok("buyer page labels its old note OFFLINE once the server is gone", await buyer.ev("!document.getElementById('stale').hidden"));
+  await shot(buyer, "buyer-offline");
   const demo = await newTab("file://" + require("path").join(__dirname, "..", "index.html"));
   ok("file:// opens in explicit DEMO MODE", /DEMO MODE/.test(await demo.ev("document.getElementById('mode').textContent")) && await demo.ev("appMode") === "demo");
   await shot(demo, "broker-demo-mode");
