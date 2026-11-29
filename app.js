@@ -359,7 +359,7 @@ async function showShared(id, brokerToken, tokens) {
       links.append(p, row, copy, wa);
     }
   }
-  const load = async () => { try { paint((await ZP.api("GET", "/api/deals/" + id, brokerToken)).deal); } catch (e) { err.textContent = e.message; } };
+  const load = async () => { try { paint((await ZP.api("GET", "/api/deals/" + id, brokerToken)).deal); if (appMode === "down") { appMode = "server"; paintMode(); } } catch (e) { err.textContent = e.message; if (e.code === "network") { appMode = "down"; paintMode(); } } };
   await load();
   if (sharedPoll) clearInterval(sharedPoll);
   sharedPoll = setInterval(load, 4000);
@@ -377,6 +377,8 @@ function paintMode() {
     down: "SERVER नहीं मिला: डील सेव या शेयर नहीं होगी। (Demo के लिए पते के अंत में #demo जोड़िए।)",
   }[appMode];
   el.textContent = t; el.className = "mode mode-" + appMode;
+  const stale = document.getElementById("shared-stale");
+  if (stale) stale.hidden = appMode !== "down";
 }
 function checkServer() {
   if (appMode === "demo" || typeof fetch !== "function") return Promise.resolve();
