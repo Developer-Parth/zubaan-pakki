@@ -4,7 +4,7 @@
 <button id="mic"></button>
 <p id="status"></p><p id="heard"></p><p id="reply"></p>
 <div id="confirm-panel" hidden><p id="question-text"></p>
-  <button id="confirm-yes"></button><button id="confirm-no"></button></div>
+  <div class="confirm-actions"><button id="confirm-yes"></button><button id="confirm-no"></button></div></div>
 <ul id="deals"></ul><p id="empty"></p>
 <pre id="out"></pre>
 <script src="../parser.js"></script>
@@ -21,6 +21,7 @@ try {
   ok("nothing saved on first utterance", loadDeals().length === 0);
   ok("panel shown for missing term", !document.getElementById("confirm-panel").hidden);
   ok("asks GST first (first missing in checklist order)", /GST/.test(document.getElementById("question-text").textContent));
+  ok("no yes/no buttons while collecting", document.querySelector(".confirm-actions").hidden);
 
   // 2. answer each missing term by voice; app asks only what is still missing
   handle("extra hai");                       // GST
@@ -53,18 +54,22 @@ try {
   ok("read-back includes fold", /fold 60|60/.test(q));
   ok("still not saved before final haan", loadDeals().length === 0);
 
-  // 5. broker confirms, then the counterparty separately confirms; only then is it saved
-  handle("हाँ");
-  ok("not saved until counterparty confirms", loadDeals().length === 0);
-  ok("counterparty prompt shown", /दोसरी पार्टी/.test(document.getElementById("question-text").textContent));
-  handle("हाँ");
-  ok("saved after both sides confirm", loadDeals().length === 1);
+  // 5. broker confirms, then buyer, then seller; only after all three is it saved
+  ok("yes/no buttons shown at review", !document.querySelector(".confirm-actions").hidden);
+  handle("हाँ");  // broker
+  ok("not saved until buyer confirms", loadDeals().length === 0);
+  ok("buyer prompt shown", /BUYER/.test(document.getElementById("question-text").textContent));
+  handle("हाँ");  // buyer
+  ok("not saved until seller confirms", loadDeals().length === 0);
+  ok("seller prompt shown", /SELLER/.test(document.getElementById("question-text").textContent));
+  handle("हाँ");  // seller
+  ok("saved after broker+buyer+seller confirm", loadDeals().length === 1);
   const d = loadDeals()[0];
   ok("terms complete", d.terms.gst === "GST extra" && d.terms.freight === "Freight buyer ka" && d.terms.cashDiscount === "2% kasar" && d.terms.foldLength === "60" && d.terms.shade === "navy blue" && d.terms.paymentDays === "30 din" && d.terms.delivery === "kal tak");
   ok("party + quantity + rate kept", d.terms.party === "Sharma Textiles" && d.terms.quantity === "10000 metre" && d.terms.rate === "₹108/metre");
   ok("panel hidden after save", document.getElementById("confirm-panel").hidden);
   ok("reply carries no-legal-record disclaimer", /कानूनी/.test(document.getElementById("reply").textContent));
-  ok("reply notes both sides agreed", /दोनों पार्टी/.test(document.getElementById("reply").textContent));
+  ok("reply notes all three agreed", /ब्रोकर, buyer और seller/.test(document.getElementById("reply").textContent));
 
   // 6. cancel path discards a deal fully
   handle("Gupta Fabrics se 500 than shirting, rate 62 rupaye");
@@ -84,11 +89,18 @@ try {
   render();
   ok("reload render shows saved deal", /Sharma Textiles/.test(document.getElementById("deals").innerText));
 
-  // 7b. counterparty change request discards without saving
+  // 7b. buyer change request discards without saving
   handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40, shade grey, payment 20 din, delivery kal");
   handle("हाँ");  // broker confirms
-  handle("change maangna hai");  // counterparty asks for a change
-  ok("counterparty change discards unsaved", loadDeals().length === 1);
+  handle("change maangna hai");  // buyer asks for a change
+  ok("buyer change discards unsaved", loadDeals().length === 1);
+
+  // 7c. seller change request also discards without saving
+  handle("Mehta Fabrics ko 800 metre lawn, 52 rupaye, gst extra, freight buyer, 2 percent kasar, fold 40, shade grey, payment 20 din, delivery kal");
+  handle("हाँ");  // broker
+  handle("हाँ");  // buyer
+  handle("rate change karna hai");  // seller asks for a change
+  ok("seller change discards unsaved", loadDeals().length === 1);
 
   // 8. a full deal in one utterance goes straight to review, no questions
   handle("Verma Sarees ko 200 piece dress material 300 rupaye, gst inclusive, freight included, 2 percent kasar, fold 60, shade red, payment 15 din, delivery kal");
