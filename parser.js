@@ -151,6 +151,7 @@ function parseTermAnswer(key, raw) {
   }
   if (key === "party" || key === "shade" || key === "delivery" || key === "fabric") {
     const cleaned = raw.trim();
+    if (key === "delivery" && resolveDelivery(cleaned) == null) return null;  // need an explicit date, never a guess
     return cleaned.length ? cleaned : null;
   }
   return null;
@@ -163,8 +164,12 @@ function resolveDelivery(raw, now) {
   now = now || new Date();
   const add = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
   let d = null;
-  if (/ परसों | parso /.test(t)) d = add(2);
-  else if (/ कल | kal /.test(t)) d = add(1);
+  // Hindi "kal"/"parso" mean both yesterday/tomorrow style: only resolve with an explicit future marker.
+  const FUT = /(aane wala|aane waala|आने वाला|agla|agle|अगला|अगले|tomorrow|day after tomorrow|next)/;
+  const relAmbiguous = / (kal|parso|कल|परसों) /.test(t) && !FUT.test(t);
+  if (relAmbiguous) d = null;
+  else if (/ परसों | parso /.test(t) || /day after tomorrow/.test(t)) d = add(2);
+  else if (/ कल | kal | tomorrow /.test(t)) d = add(1);
   else if (/ आज | aaj /.test(t)) d = add(0);
   else {
     const wd = t.match(/ (somvar|सोमवार|monday|mangalvar|मंगलवार|tuesday|budhvar|बुधवार|wednesday|guruvar|गुरुवार|virvar|वीरवार|thursday|shukravar|शुक्रवार|friday|shanivar|शनिवार|saturday|ravivar|रविवार|sunday) /);
@@ -188,7 +193,7 @@ function resolveDelivery(raw, now) {
 // True when a delivery phrase carries no date info at all (needs clarification, not a guess).
 function deliveryNeedsClarification(raw) {
   const t = " " + raw.toLowerCase() + " ";
-  return resolveDelivery(raw) == null && !/\d/.test(t);
+  return resolveDelivery(raw) == null;
 }
 
 const TERM_LABELS = Object.fromEntries(REQUIRED_TERMS.map(t => [t.key, t.label]));
