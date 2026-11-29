@@ -19,8 +19,7 @@ those, in short Hinglish questions:
 The agent answers by voice (yes/no buttons appear only at confirmation steps,
 never for categorical questions). The review shows the original spoken
 transcript next to the structured terms, preserves the fabric/construction
-("60x60 cambric"), and resolves relative delivery words ("kal") to an explicit
-date - deterministically, never guessed; a vague delivery is flagged
+("60x60 cambric"), and resolves delivery to an explicit date only when it is unambiguous ("30 tarikh", "aane wala kal"); a bare "kal"/"parso" is re-asked, never guessed
 "तारीख़ पक्की करें" instead. The app reads the complete terms back once;
 the broker confirms, then the same finished note is shown separately to the
 buyer, then to the seller. Each says "haan" or asks for a change. A change
