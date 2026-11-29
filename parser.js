@@ -7,11 +7,12 @@
 const REQUIRED_TERMS = [
   { key: "party", label: "kaunsa party (buyer ka naam)" },
   { key: "quantity", label: "kitna maal (metre/piece)" },
+  { key: "fabric", label: "fabric/construction kya hai? (jaise 60x60 cambric)" },
   { key: "rate", label: "rate kitna" },
   { key: "gst", label: "GST extra hai ya inclusive?" },
   { key: "freight", label: "freight/transport ka kharcha kiska?" },
   { key: "cashDiscount", label: "cash discount/kasar kitna?" },
-  { key: "foldLength", label: "fold length kitna?" },
+  { key: "foldLength", label: "fold length kitna? (cm ya inch boliye)" },
   { key: "shade", label: "shade/colour kaunsa?" },
   { key: "paymentDays", label: "payment kitne din mein?" },
   { key: "delivery", label: "delivery kab tak?" },
@@ -83,13 +84,19 @@ function parseDeal(raw) {
   else if (hasAny(text, ["freight seller", "transport seller", "bhada seller", "भाड़ा seller"])) terms.freight = "Freight seller ka";
   else if (hasAny(text, ["freight included", "transport included", "freight free", "delivery free"])) terms.freight = "Freight included";
 
+  // Fabric / construction: "60x60 cambric", "suiting", "dress material" - never silently dropped
+  const constr = text.match(/(\d+\s*x\s*\d+\s+[a-zA-Z\u0900-\u097F]+)/);
+  const fabricWords = [...text.matchAll(/(dress material|cambric|suiting|shirting|poplin|lawn|voile|mulmul|georgette|chiffon|denim|twill|drill|lycra|velvet|linen|khadi|silk|cotton|rayon|polyester|sarees?|kurti)/g)];
+  if (constr) terms.fabric = constr[1].trim();
+  else if (fabricWords.length) terms.fabric = fabricWords[fabricWords.length - 1][1];  // last occurrence: party names can carry fabric words
+
   // Cash discount / kasar: "2% kasar", "cash discount 2 percent", "nagad mein 2 kasar"
   const kasar = text.match(/(?:kasar|कसर|cash discount|नगद डिस्काउंट|nagad discount)[^\d]{0,10}(\d+(?:\.\d+)?)|(?:^|\s)(\d+(?:\.\d+)?)\s*(?:%|percent|प्रतिशत)\s*(?:kasar|कसर|discount)/);
   if (kasar) terms.cashDiscount = (kasar[1] || kasar[2]) + "% kasar";
 
-  // Fold length: "fold 60", "60 ka fold", "fold length 60"
-  const fold = text.match(/fold(?:\s*length)?\s*(?:ka\s*)?(\d+(?:\.\d+)?)|(\d+(?:\.\d+)?)\s*ka\s*fold/);
-  if (fold) terms.foldLength = (fold[1] || fold[2]);
+  // Fold length WITH unit: "fold 90 cm", "100 cm ka fold", "fold length 100 inch"
+  const fold = text.match(/fold(?:\s*length)?\s*(?:ka\s*)?(\d+(?:\.\d+)?)\s*(cm|centimeter|सेमी|inch|इंच|in)\b|(\d+(?:\.\d+)?)\s*(cm|centimeter|सेमी|inch|इंच)\s*ka\s*fold/);
+  if (fold) terms.foldLength = (fold[1] || fold[3]) + " " + (fold[2] || fold[4]);
 
   // Shade / colour
   const shade = text.match(/(navy blue|sky blue|jet black|off white)\b/) || text.match(/(?:shade|कलर|colour|color)\s+(?:no\.?\s*)?(\w+)/) || text.match(/\b(red|black|white|grey|blue|green|maroon|beige)\b/);
@@ -139,16 +146,51 @@ function parseTermAnswer(key, raw) {
     return m ? m[1] + "% kasar" : (hasAny(text, ["nahi", "नहीं", "no", "zero", "koi nahi"]) ? "No kasar" : null);
   }
   if (key === "foldLength") {
-    const m = text.match(/(\d+(?:\.\d+)?)/);
-    return m ? m[1] : null;
+    const m = text.match(/(\d+(?:\.\d+)?)\s*(cm|centimeter|सेमी|inch|इंच|in)\b/);
+    return m ? m[1] + " " + m[2] : null;   // unit required - bare number re-asks
   }
-  if (key === "party" || key === "shade" || key === "delivery") {
+  if (key === "party" || key === "shade" || key === "delivery" || key === "fabric") {
     const cleaned = raw.trim();
     return cleaned.length ? cleaned : null;
   }
   return null;
 }
 
+// Resolve relative delivery words to an explicit date (deterministic; no guessing).
+// Returns a hi-IN date string, or null when nothing resolvable is said.
+function resolveDelivery(raw, now) {
+  const t = " " + raw.toLowerCase() + " ";
+  now = now || new Date();
+  const add = n => new Date(now.getFullYear(), now.getMonth(), now.getDate() + n);
+  let d = null;
+  if (/ परसों | parso /.test(t)) d = add(2);
+  else if (/ कल | kal /.test(t)) d = add(1);
+  else if (/ आज | aaj /.test(t)) d = add(0);
+  else {
+    const wd = t.match(/ (somvar|सोमवार|monday|mangalvar|मंगलवार|tuesday|budhvar|बुधवार|wednesday|guruvar|गुरुवार|virvar|वीरवार|thursday|shukravar|शुक्रवार|friday|shanivar|शनिवार|saturday|ravivar|रविवार|sunday) /);
+    if (wd) {
+      const map = { somvar:1,"सोमवार":1,monday:1, mangalvar:2,"मंगलवार":2,tuesday:2, budhvar:3,"बुधवार":3,wednesday:3, guruvar:4,"गुरुवार":4,virvar:4,"वीरवार":4,thursday:4, shukravar:5,"शुक्रवार":5,friday:5, shanivar:6,"शनिवार":6,saturday:6, ravivar:0,"रविवार":0,sunday:0 };
+      const target = map[wd[1]];
+      const diff = ((target - now.getDay()) + 7) % 7 || 7;   // next occurrence
+      d = add(diff);
+    } else {
+      const tk = t.match(/ (\d{1,2}) (?:tarikh|तारीख|तारीख़) /) || t.match(/(\d{1,2}) (?:tarikh|तारीख|तारीख़)/);
+      if (tk) {
+        const day = parseInt(tk[1], 10);
+        d = new Date(now.getFullYear(), now.getMonth(), day);
+        if (d < add(0)) d = new Date(now.getFullYear(), now.getMonth() + 1, day);  // upcoming
+      }
+    }
+  }
+  return d ? d.toLocaleDateString("hi-IN", { day: "numeric", month: "long", year: "numeric" }) : null;
+}
+
+// True when a delivery phrase carries no date info at all (needs clarification, not a guess).
+function deliveryNeedsClarification(raw) {
+  const t = " " + raw.toLowerCase() + " ";
+  return resolveDelivery(raw) == null && !/\d/.test(t);
+}
+
 const TERM_LABELS = Object.fromEntries(REQUIRED_TERMS.map(t => [t.key, t.label]));
 
-if (typeof module !== "undefined") module.exports = { parseDeal, parseTermAnswer, REQUIRED_TERMS, TERM_LABELS, parseAmount };
+if (typeof module !== "undefined") module.exports = { parseDeal, parseTermAnswer, REQUIRED_TERMS, TERM_LABELS, parseAmount, resolveDelivery, deliveryNeedsClarification };
