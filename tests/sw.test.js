@@ -12,7 +12,7 @@ const caches = {
 };
 const ctx = {
   self: { addEventListener: (n, f) => { listeners[n] = f; }, skipWaiting() {}, clients: { claim() {} } },
-  caches,
+  caches, URL,
   fetch: async req => { if (!online) throw new Error("offline"); return { url: req.url, body: "fresh", clone() { return this; } }; },
 };
 vm.createContext(ctx);
@@ -22,17 +22,23 @@ const expect = (n, c) => { if (!c) { fails++; console.log("FAIL " + n); } };
 const run = async req => { let p; listeners.fetch({ request: req, respondWith: x => { p = x; } }); return p; };
 (async () => {
   expect("cache name bumped", /zubaan-pakki-v2/.test(src));
-  const online1 = await run({ url: "/app.js" });
+  const online1 = await run({ url: "http://x/app.js", method: "GET" });
   expect("online returns fresh network copy", online1.body === "fresh");
   await new Promise(r => setTimeout(r, 20));
-  expect("fresh copy stored for offline", store.has("/app.js"));
-  store.set("/app.js", { body: "cached" });
-  const stillFresh = await run({ url: "/app.js" });
+  expect("fresh copy stored for offline", store.has("http://x/app.js"));
+  store.set("http://x/app.js", { body: "cached" });
+  const stillFresh = await run({ url: "http://x/app.js", method: "GET" });
   expect("online prefers network over stale cache", stillFresh.body === "fresh");
   online = false;
-  store.set("/app.js", { body: "cached" });
-  const off = await run({ url: "/app.js" });
+  store.set("http://x/app.js", { body: "cached" });
+  const off = await run({ url: "http://x/app.js", method: "GET" });
   expect("offline falls back to cache", off.body === "cached");
+  let intercepted = false;
+  listeners.fetch({ request: { url: "http://x/api/deals/abc", method: "GET" }, respondWith: () => { intercepted = true; } });
+  expect("API calls are never cached or intercepted", !intercepted);
+  intercepted = false;
+  listeners.fetch({ request: { url: "http://x/app.js", method: "POST" }, respondWith: () => { intercepted = true; } });
+  expect("non-GET requests are not intercepted", !intercepted);
   console.log(fails ? fails + " failure(s)" : "all sw cases pass");
   process.exit(fails ? 1 : 0);
 })();
