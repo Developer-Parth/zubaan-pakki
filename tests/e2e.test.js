@@ -29,11 +29,11 @@ function conn(url) {
     await c.send("Page.navigate", { url }); await sleep(1500);
     return c;
   }
-  const shot = async (c, name) => { const r = await c.send("Page.captureScreenshot", { format: "png" }); fs.writeFileSync("/tmp/e2e/" + name + ".png", Buffer.from(r.result.data, "base64")); };
+  const shot = async (c, name) => { const r = await c.send("Page.captureScreenshot", { format: "png" }); fs.mkdirSync(require("os").tmpdir() + "/zp-e2e", { recursive: true }); fs.writeFileSync(require("os").tmpdir() + "/zp-e2e/" + name + ".png", Buffer.from(r.result.data, "base64")); };
   const ORIGIN = "http://127.0.0.1:8099";
 
   const broker = await newTab(ORIGIN + "/index.html");
-  ok("server mode detected", await broker.ev("serverMode") === true);
+  ok("server mode detected", await broker.ev("appMode") === "server" && /SERVER MODE/.test(await broker.ev("document.getElementById('mode').textContent")));
   await broker.ev(`handle("Rahul Tex ko 60x60 cambric, das hazaar meter, 108 rupaye per metre")`);
   for (const a of ["extra hai", "buyer ka", "2 percent", "90 cm", "navy blue", "30 din", "aane wala kal"]) await broker.ev(`handle(${JSON.stringify(a)})`);
   ok("reached review", /पूरी डील सुनिए/.test(await broker.ev("document.getElementById('question-text').textContent")));
@@ -71,6 +71,25 @@ function conn(url) {
   // reload of broker keeps tracking the deal
   await broker.send("Page.reload"); await sleep(2500);
   ok("broker reload restores shared deal from server", /तीनों राज़ी/.test(await broker.ev("document.getElementById('shared-state').textContent")));
+  await shot(bad, "party-error");
+  // Backend down: must NOT silently fall back to simulated approvals.
+  await new Promise(r => srv.close(r)); srv.closeAllConnections && srv.closeAllConnections();
+  await broker.ev(`handle("Gupta Fabrics se 500 than shirting, rate 62 rupaye")`);
+  for (const a of ["inclusive", "seller ka", "koi nahi", "60 cm", "red", "45 din", "30 tarikh"]) await broker.ev(`handle(${JSON.stringify(a)})`);
+  await broker.ev(`handle("हाँ")`); await sleep(1200);
+  const q = await broker.ev("document.getElementById('question-text').textContent");
+  ok("server down: error shown, nothing saved or simulated", /सेव नहीं हो पाया/.test(q) && await broker.ev("localStorage.getItem('zubaan-pakki-v1')") === null, q.slice(0, 120));
+  ok("banner flips to SERVER नहीं मिला after failed save", /SERVER नहीं मिला/.test(await broker.ev("document.getElementById('mode').textContent")));
+  await shot(broker, "broker-server-down");
+  await broker.send("Page.reload"); await sleep(2500);
+  ok("reload with server down shows SERVER नहीं मिला banner", /SERVER नहीं मिला/.test(await broker.ev("document.getElementById('mode').textContent")));
+  await broker.ev(`handle("Gupta Fabrics se 500 than shirting, rate 62 rupaye")`);
+  for (const a of ["inclusive", "seller ka", "koi nahi", "60 cm", "red", "45 din", "30 tarikh"]) await broker.ev(`handle(${JSON.stringify(a)})`);
+  await broker.ev(`handle("हाँ")`); await sleep(1500);
+  ok("down mode refuses to simulate on broker confirm", /Server से जुड़ नहीं पाए/.test(await broker.ev("document.getElementById('question-text').textContent")) && await broker.ev("localStorage.getItem('zubaan-pakki-v1')") === null);
+  const demo = await newTab("file://" + require("path").join(__dirname, "..", "index.html"));
+  ok("file:// opens in explicit DEMO MODE", /DEMO MODE/.test(await demo.ev("document.getElementById('mode').textContent")) && await demo.ev("appMode") === "demo");
+  await shot(demo, "broker-demo-mode");
   console.log(`${passes} PASS, ${fails} FAIL`);
   chrome.kill(); srv.close(); srv.db.close(); process.exit(fails ? 1 : 0);
 })().catch(e => { console.log("ERROR", e); process.exit(1); });
