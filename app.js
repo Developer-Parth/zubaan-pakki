@@ -91,7 +91,13 @@ function beginReview() {
 }
 
 function agentConfirm() {
-  if (serverMode) { shareDeal(); return; }
+  if (appMode === "server") { shareDeal(); return; }
+  if (appMode !== "demo") {
+    // Never fall back to the on-device simulation silently: it would look like a real multi-user approval.
+    questionEl.textContent = "Server से जुड़ नहीं पाए, इसलिए डील सेव या शेयर नहीं हुई।\nइंटरनेट और server देखकर फिर ✓ दबाइए।\n(सिर्फ़ demo के लिए: पेज के पते के अंत में #demo जोड़िए।)";
+    checkServer();
+    return;
+  }
   deal.stage = "buyer-confirm";
   currentQuestion = null;
   const note = "पूरी डील:\n" + termsText();
@@ -305,7 +311,6 @@ render();
 
 // ---- server mode: the deal is saved on the server and buyer/seller confirm on their own devices ----
 // Falls back to the on-device simulation above when no server answers (e.g. static hosting).
-let serverMode = false;
 const SHARED_KEY = "zubaan-pakki-shared-v1";   // [{ id, token }] broker tokens kept on this device
 let sharedPoll = null;
 function sharedList() { try { return JSON.parse(localStorage.getItem(SHARED_KEY)) || []; } catch { return []; } }
@@ -321,6 +326,7 @@ async function shareDeal() {
     speak("डील server पर सेव हो गई। Buyer और seller को उनके लिंक भेजिए।");
     showShared(out.id, out.tokens.broker, out.tokens);
   } catch (e) {
+    if (e.code === "network") { appMode = "down"; paintMode(); }
     questionEl.textContent = "सेव नहीं हो पाया: " + e.message + "\n\nनोट वैसा ही है। फिर से ✓ दबाइए।";
   }
 }
@@ -359,11 +365,27 @@ async function showShared(id, brokerToken, tokens) {
   sharedPoll = setInterval(load, 4000);
 }
 
-if (typeof fetch === "function" && location.protocol.startsWith("http")) {
-  fetch("/api/health").then(r => r.ok ? r.json() : null).then(j => {
-    if (!j || !j.ok) return;
-    serverMode = true;
-    const last = sharedList().slice(-1)[0];
-    if (last) showShared(last.id, last.token, null);
-  }).catch(() => {});
+// appMode: "demo" (explicit: file:// or #demo, simulated roles on one device), "server" (real), "checking", "down"
+let appMode = (!location.protocol.startsWith("http") || /(^|[#&])demo\b/.test(location.hash)) ? "demo" : "checking";
+function paintMode() {
+  let el = document.getElementById("mode");
+  if (!el) return;
+  const t = {
+    demo: "DEMO MODE: एक ही device पर simulated roles। असली multi-user नहीं, कुछ server पर सेव नहीं होता।",
+    server: "SERVER MODE: डील server पर सेव होती है। Buyer और seller अपने-अपने device पर पक्का करते हैं।",
+    checking: "Server जाँच रहे हैं...",
+    down: "SERVER नहीं मिला: डील सेव या शेयर नहीं होगी। (Demo के लिए पते के अंत में #demo जोड़िए।)",
+  }[appMode];
+  el.textContent = t; el.className = "mode mode-" + appMode;
 }
+function checkServer() {
+  if (appMode === "demo" || typeof fetch !== "function") return Promise.resolve();
+  return fetch("/api/health").then(r => r.ok ? r.json() : null).then(j => {
+    appMode = j && j.ok ? "server" : "down";
+  }).catch(() => { appMode = "down"; }).then(() => {
+    paintMode();
+    if (appMode === "server") { const last = sharedList().slice(-1)[0]; if (last && !sharedPoll) showShared(last.id, last.token, null); }
+  });
+}
+paintMode();
+checkServer();
