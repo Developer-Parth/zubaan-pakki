@@ -18,7 +18,7 @@
     if (deal.status !== "pending" && timer) { clearInterval(timer); timer = null; }
   }
   async function load() {
-    try { paint((await ZP.api("GET", "/api/deals/" + encodeURIComponent(id), token)).deal); showError(""); }
+    try { paint((await ZP.api("GET", "/api/deals/" + encodeURIComponent(id), token)).deal); }
     catch (e) { $("loading").hidden = true; showError(e.message); }
   }
   if (!id || !token) { $("loading").hidden = true; showError(ZP.ERR.not_found); return; }
