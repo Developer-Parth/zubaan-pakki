@@ -29,7 +29,13 @@ function conn(url) {
     await c.send("Page.navigate", { url }); await sleep(1500);
     return c;
   }
-  const shot = async (c, name) => { const r = await c.send("Page.captureScreenshot", { format: "png" }); fs.mkdirSync(require("os").tmpdir() + "/zp-e2e", { recursive: true }); fs.writeFileSync(require("os").tmpdir() + "/zp-e2e/" + name + ".png", Buffer.from(r.result.data, "base64")); };
+  const shot = async (c, name) => {   // full page, including below the fold
+    const m = (await c.send("Page.getLayoutMetrics")).result;
+    const h = Math.min(Math.ceil(m.cssContentSize.height), 3000);
+    const r = await c.send("Page.captureScreenshot", { format: "png", captureBeyondViewport: true, clip: { x: 0, y: 0, width: 480, height: h, scale: 1 } });
+    fs.mkdirSync(require("os").tmpdir() + "/zp-e2e", { recursive: true });
+    fs.writeFileSync(require("os").tmpdir() + "/zp-e2e/" + name + ".png", Buffer.from(r.result.data, "base64"));
+  };
   const ORIGIN = "http://127.0.0.1:8099";
 
   const broker = await newTab(ORIGIN + "/index.html");
@@ -50,13 +56,18 @@ function conn(url) {
   ok("party page keeps token out of request URL (fragment)", !(await buyer.ev("performance.getEntriesByType('resource').map(r=>r.name).join(' ')")).includes("t="));
   await shot(buyer, "buyer-initial");
   // buyer asks to change the rate
-  await buyer.ev(`(()=>{document.querySelector('#controls details').open=true;document.querySelector('#controls select').value='rate';const i=document.querySelector('#controls input');i.value='110 rupaye per metre';[...document.querySelectorAll('#controls button')].find(b=>/बदलाव भेजें/.test(b.textContent)).click();})()`);
-  await sleep(1200);
+  const amendRate = v => buyer.ev(`(()=>{document.querySelector('#controls details').open=true;document.querySelector('#controls select').value='rate';const i=document.querySelector('#controls input');i.value=${JSON.stringify(v)};[...document.querySelectorAll('#controls button')].find(b=>/बदलाव भेजें/.test(b.textContent)).click();})()`);
+  await amendRate("110"); await sleep(1000);
+  ok("amend without rate basis is refused with a Hindi message, still version 1", /basis/.test(await buyer.ev("document.getElementById('error').textContent")) && /version 1/.test(await buyer.ev("document.getElementById('role').textContent")));
+  await shot(buyer, "buyer-amend-error");
+  await amendRate("110 rupaye per metre"); await sleep(1200);
+  ok("amended rate keeps the /metre basis", /₹110\/metre/.test(await buyer.ev("document.getElementById('note').textContent")), await buyer.ev("document.getElementById('note').textContent.match(/rate kitna.*/)[0]"));
   ok("buyer sees version 2 with new rate", /version 2/.test(await buyer.ev("document.getElementById('role').textContent")) && /110/.test(await buyer.ev("document.getElementById('note').textContent")));
   await sleep(4500);   // seller and broker pages poll
   ok("seller page picked up version 2", /version 2/.test(await seller.ev("document.getElementById('role').textContent")) && /110/.test(await seller.ev("document.getElementById('note').textContent")));
   ok("broker page picked up version 2, own approval reset", /version 2/.test(await broker.ev("document.getElementById('shared-state').textContent")) && /…\s*ब्रोकर/.test(await broker.ev("document.getElementById('shared-approvals').textContent")));
   await shot(seller, "seller-v2");
+  await shot(buyer, "buyer-v2-controls");
   const clickYes = c => c.ev(`[...document.querySelectorAll('#shared-controls button.yes, #controls button.yes')].find(b=>/पक्का/.test(b.textContent)).click()`);
   await clickYes(broker); await sleep(800); await clickYes(buyer); await sleep(800);
   ok("not agreed with seller missing", /इंतज़ार/.test(await seller.ev("document.getElementById('state').textContent")));
