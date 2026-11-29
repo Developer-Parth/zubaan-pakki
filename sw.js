@@ -1,6 +1,6 @@
 // Offline shell: deal notes work without internet (data is on-device).
 // Voice recognition itself still needs internet - Chrome sends audio to its service.
-const CACHE = "zubaan-pakki-v2";
+const CACHE = "zubaan-pakki-v3";
 const SHELL = ["./", "index.html", "styles.css", "parser.js", "app.js", "client.js", "party.html", "party.js", "manifest.webmanifest"];
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL)).then(() => self.skipWaiting()));
