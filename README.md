@@ -58,3 +58,13 @@ app states with scripted input (no mic needed).
 
 All automated tests inject transcripts into the same handler the mic uses;
 live-microphone behaviour itself is not machine-tested.
+
+## Run with Docker Compose
+
+    docker compose up --build
+
+Then open http://localhost:8080. No `.env` file or keys are needed (see `.env.example`).
+The app is a static site served by nginx. Voice input uses the browser's SpeechRecognition,
+so it needs Chrome or Edge with internet. `demo.html#review` (and `#collecting`, `#buyer`,
+`#seller`, `#saved`) shows each state without a microphone.
+Note: the compose file has not been run in the build environment (Docker was not available there).
