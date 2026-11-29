@@ -25,7 +25,7 @@ the broker confirms, then the same finished note is shown separately to the
 buyer, then to the seller. Each says "haan" or asks for a change. A change
 request opens an amendment: the term is re-asked, then ALL approvals reset -
 broker, buyer and seller each confirm again. Only after all three agree is
-the deal note saved on the device, with the original transcript attached.
+the deal marked agreed. In server mode the note is stored on the server; in demo mode it is saved on the device only, with the original transcript attached.
 
 Two modes. With the Node server running, the broker's confirmed note is saved
 in a SQLite database and the buyer and the seller each get their own link and
@@ -47,7 +47,8 @@ are no user accounts and nothing here verifies who a buyer or seller is.
 - The audit history is a hash chain that only detects casual edits of stored
   rows. It is not tamper-proof and not a legal record.
 - Voice recognition uses the browser's SpeechRecognition API and needs an
-  internet connection; the rest of the app works offline (service worker).
+  internet connection. The app shell can load from cache offline, but in server
+  mode saving, sharing and confirming need the server and are refused without it.
 
 ## Server
 
@@ -63,7 +64,20 @@ Party link format: `/party.html#d=<dealId>&t=<token>` (token in the fragment).
 
 ## Run it
 
-Open `index.html` in Chrome/Edge (mic needs permission and internet).
+**Real (server) mode, the one to judge:** start the server, then open it over http.
+
+    node --no-warnings server/index.js      # Node 22+, no packages, no keys
+    # or: docker compose up --build         # see below
+
+Open http://localhost:8080. A green **SERVER MODE** banner at the top means deals
+are saved in SQLite and buyer and seller get their own links. If you instead see a
+yellow **DEMO MODE** banner, no server is involved: the page was opened as a file
+or with `#demo`, and the three roles are simulated on one device and nothing is
+shared or saved on a server. A red banner means the server could not be reached;
+the app then refuses to save or confirm.
+
+Voice needs Chrome or Edge with a microphone permission and internet. If voice is
+not available, type the deal into the box under the mic: it runs the same flow.
 `demo.html#collecting`, `#review`, `#buyer`, `#seller`, `#saved` show the five
 app states with scripted input (no mic needed).
 
